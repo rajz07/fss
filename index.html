@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Secret Santa</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="pg" hidden></div>
+<div id="snow" aria-hidden="true"></div>
+<main id="app"><p class="loading">🎄 Loading…</p></main>
+<div id="toast" role="status"></div>
+<footer>Made with 🎄 for the family</footer>
+<script>
+(function () {
+  var el = document.getElementById('snow');
+  for (var i = 0; i < 26; i++) {
+    var s = document.createElement('span');
+    s.textContent = Math.random() > .5 ? '❄' : '•';
+    s.style.cssText = 'left:' + Math.random() * 100 + 'vw;font-size:' + (8 + Math.random() * 14) + 'px;animation-duration:' + (8 + Math.random() * 12) + 's;animation-delay:' + (-Math.random() * 20) + 's';
+    el.appendChild(s);
+  }
+})();
+</script>
+<script type="module">
+import { firebaseConfig } from './config.js';
+import { makeFirebase } from './backend-firebase.js';
+import { start, showFatal } from './app.js';
+try { start(await makeFirebase(firebaseConfig)); } catch (e) { console.error(e); showFatal(e); }
+</script>
+</body>
+</html>
