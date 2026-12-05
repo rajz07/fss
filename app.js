@@ -110,6 +110,27 @@ export function start(B, { playground = false } = {}) {
     return null;
   }
 
+  const ICON = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    wish: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4zm0 0s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4z"/>',
+    chats: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>',
+    lounge: '<path d="M12 2 6 10h3l-4 6h5v5h4v-5h5l-4-6h3z"/>',
+    org: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  };
+  const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
+  const HAT = `<svg class="hat" viewBox="0 0 210 200" aria-hidden="true">
+    <rect x="62" y="10" width="40" height="30" rx="3" fill="#fff" transform="rotate(-14 82 25)"/>
+    <rect x="98" y="6" width="44" height="30" rx="3" fill="#fdf1d0" transform="rotate(9 120 21)"/>
+    <rect x="84" y="2" width="36" height="30" rx="3" fill="#fff" transform="rotate(-3 102 17)"/>
+    <path d="M48 40h114l-8 136H56z" fill="#2e2226"/>
+    <path d="M60 50l5 118" stroke="#fff" stroke-opacity=".12" stroke-width="8" stroke-linecap="round"/>
+    <path d="M51 126h108l-2.2 28H53.2z" fill="#b3123a"/>
+    <rect x="128" y="124" width="22" height="32" rx="3" fill="none" stroke="#f2c14e" stroke-width="4"/>
+    <ellipse cx="105" cy="40" rx="57" ry="11" fill="#140d0f"/>
+    <ellipse cx="105" cy="178" rx="100" ry="17" fill="#241a1d"/>
+    <ellipse cx="105" cy="174" rx="58" ry="7" fill="#140d0f"/>
+  </svg>`;
+
   /* ======================= state ======================= */
   const blank = () => ({
     user: null, mode: 'loading', eid: null, eids: [], ev: null, info: null, invite: null, secret: null, animal: null,
@@ -273,7 +294,7 @@ export function start(B, { playground = false } = {}) {
     $app.innerHTML = `
       <header class="hero"><div class="big">🎅</div><h1>Family Secret Santa</h1>
         <p>${joining ? 'You’ve been invited! Log in or create an account to join.' : 'Log in to see your wishlist, pull your slip and chat in secret.'}</p></header>
-      <section class="card">
+      <section class="card tag">
         ${t === 'reset' ? '' : `<div class="seg" role="tablist">
           <button data-at="login" class="${t === 'login' ? 'on' : ''}">Log in</button>
           <button data-at="signup" class="${t === 'signup' ? 'on' : ''}">Create account</button>
@@ -317,7 +338,7 @@ export function start(B, { playground = false } = {}) {
     $app.innerHTML = `
       <header class="hero"><div class="big">🎟️</div><h1>${j.info ? esc(j.info.name) : 'You’re invited!'}</h1>
         ${j.info ? `<p>${esc(j.info.organizerName)} invited you to the family Secret Santa.</p>` : ''}</header>
-      <section class="card" style="text-align:center">
+      <section class="card tag" style="text-align:center">
         ${j.error ? `<p class="err">${esc(j.error)}</p><button class="btn ghost small" id="j-cancel">Continue without joining</button>`
           : !j.info ? '<p class="loading" style="color:var(--muted);padding:20px 0">Checking your invite…</p>'
           : `<p style="margin-top:0">You’ll join as <b>${esc(st.user.name)}</b>.</p>
@@ -354,7 +375,7 @@ export function start(B, { playground = false } = {}) {
         <p style="margin:6px 0 0"><b>Joining your family’s?</b> Open the invite link your organizer shared (for example in the family WhatsApp group).</p>
       </section>
       <form class="card" id="cf">
-        <h2>👑 Or start a new one</h2>
+        <h2>Or start a new one</h2>
         <p class="hint">You’ll be the organizer. Next you’ll get an invite link to share with the family.</p>
         <label>Event name <input id="c-name" name="name" maxlength="60" value="Family Secret Santa ${YEAR}"></label>
         <div class="row2">
@@ -409,15 +430,32 @@ export function start(B, { playground = false } = {}) {
     const cL = st.lounge.filter((m) => m.n !== st.animal?.name).length;
     const unreadChats = Math.max(0, cG - sn('giftee')) + Math.max(0, cS - sn('santa'));
     const unreadLounge = Math.max(0, cL - sn('lounge'));
-    const tabs = [['home', '🏠 Home', ''], ['wish', '🎁 My wishlist', ''], ['chats', '💬 Chats', unreadChats || ''], ['lounge', '🎄 Elf Lounge', unreadLounge || '']];
-    if (isOrg()) tabs.push(['org', '👑 Organizer', '']);
-    tabs.push(['me', `${me.avatar} Me`, '']);
-    if (!tabs.some(([k]) => k === ui.view)) ui.view = 'home';
-    $app.innerHTML = `<nav class="nav" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}">${l}<span class="badge">${b}</span></button>`).join('')}</nav><div id="view"></div>`;
+    const tabs = [['home', 'Home', ''], ['wish', 'Wishlist', ''], ['chats', 'Chats', unreadChats || ''], ['lounge', 'Lounge', unreadLounge || '']];
+    if (isOrg()) tabs.push(['org', 'Organizer', '']);
+    if (ui.view !== 'me' && !tabs.some(([k]) => k === ui.view)) ui.view = 'home';
+    const s = st.ev.settings;
+    $app.innerHTML = `
+      <header class="topbar">
+        <div class="tb-title"><span class="tb-event">${esc(s.name)}</span><span class="tb-sub">${esc(subline(s))}</span></div>
+        <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile">${me.avatar}</button>
+      </header>
+      <div id="view"></div>
+      <nav class="tabbar" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}" aria-current="${ui.view === k ? 'page' : 'false'}">${icon(k)}<span>${l}</span><span class="badge">${b}</span></button>`).join('')}</nav>`;
     const v = $app.querySelector('#view');
     ({ home: homeView, wish: (x) => wishlistView(false, x), chats: chatsView, lounge: loungeView, org: orgView, me: (x) => profileView(false, x) })[ui.view](v);
   }
 
+  function subline(s) {
+    const parts = [];
+    if (s.budget) parts.push(`${s.budget} budget`);
+    if (s.date) {
+      const [y, m, d] = s.date.split('-').map(Number);
+      const t = new Date(); t.setHours(0, 0, 0, 0);
+      const days = Math.round((new Date(y, m - 1, d) - t) / 86400000);
+      parts.push(days > 1 ? `${days} days to gift day` : days === 1 ? 'gift day is tomorrow' : days === 0 ? 'gift day is today 🎉' : 'gift day has passed');
+    }
+    return parts.length ? parts.join(', ') : 'Secret Santa';
+  }
   function eventHeader() {
     const s = st.ev.settings;
     return `<header class="hero"><h1>${esc(s.name)}</h1><div class="pills">
@@ -523,12 +561,12 @@ export function start(B, { playground = false } = {}) {
   /* ---------- 4 & 5. home: hat, match, their wishlist ---------- */
   function homeView(v) {
     const ev = st.ev, all = memberList(), me = meM();
-    let html = eventHeader();
+    let html = '';
     if (ev.phase === 'signup') {
       const ready = all.filter((m) => m.ready).length;
       html += `
         <section class="card">
-          <h2>🎟️ Who’s in</h2>
+          <h2>Who’s in</h2>
           <p class="hint">${all.length} joined · ${ready} wishlist${ready === 1 ? '' : 's'} ready</p>
           ${all.map((m) => `<div class="member"><span class="av">${m.avatar}</span><span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''} ${m.uid === ev.settings.organizerUid ? '<span class="crown">👑 organizer</span>' : ''}</span>
             <span class="st">${m.ready ? '✅ ready' : '✏️ setting up'}</span></div>`).join('')}
@@ -542,7 +580,7 @@ export function start(B, { playground = false } = {}) {
         <section class="card" style="text-align:center">
           <h2>The hat is full!</h2>
           <p class="hint" style="margin:0">Make sure nobody’s peeking, then tap the hat to pull your slip.</p>
-          <button class="stage" id="stage" aria-label="Pull your slip from the hat"><span class="slip">?</span><span class="hat">🎩</span></button>
+          <button class="stage" id="stage" aria-label="Pull your slip from the hat"><span class="slip">?</span>${HAT}</button>
           <p class="tap">👆 Tap the hat</p>
         </section>` + progressCard();
     } else {
@@ -550,16 +588,16 @@ export function start(B, { playground = false } = {}) {
       const items = wl(s.gifteeUid), res = st.reserved;
       const facts = [['🎨 Favourite colour', gp.colour], ['📏 Sizes', gp.sizes], ['❤️ Loves', gp.likes, 1], ['🙅 Please, no', gp.dislikes, 1]].filter((f) => f[1]);
       html += `
-        <section class="card match">
-          <p style="margin:0;font-size:18px">You’re the Secret Santa for…</p>
-          <div class="av lg" style="margin:10px auto 0">${g.avatar}</div>
-          <div class="who festive">${esc(g.name)}</div>
+        <section class="card match tag">
+          <p class="to">You’re the Secret Santa for</p>
+          <div class="who">${esc(g.name)}</div>
+          <div class="av lg" style="margin:16px auto 4px">${g.avatar}</div>
           <p class="codename">Your secret codename is <b>🎅 ${esc(s.codename)}</b>.<br>When you chat, ${esc(g.name)} only sees this name.</p>
           ${ev.settings.note ? `<blockquote style="text-align:left">📝 ${esc(ev.settings.note)}</blockquote>` : ''}
           ${facts.length ? `<div class="facts">${facts.map(([k, val, w]) => `<div class="fact ${w ? 'wide' : ''}"><b>${k}</b>${esc(val)}</div>`).join('')}</div>` : ''}
         </section>
         <section class="card">
-          <h2>🎁 ${esc(g.name)}’s wishlist</h2>
+          <h2>${esc(g.name)}’s wishlist</h2>
           <p class="hint">Tick what you’re buying. Only you can see your ticks 🤫</p>
           ${items.length ? items.map((it) => `
             <div class="wish ${res[it.id] ? 'got' : ''}">
@@ -573,7 +611,7 @@ export function start(B, { playground = false } = {}) {
     const last = st.lounge.slice(-2);
     html += `
       <section class="card">
-        <h2>🎄 Elf Lounge</h2>
+        <h2>Elf Lounge</h2>
         <p class="hint">The family group chat, where everyone is a secret Christmas animal.</p>
         ${last.map((m) => `<div class="member"><span class="av">${m.e}</span><span class="nm" style="font-weight:400"><b>${esc(m.n)}:</b> ${esc(m.text)}</span></div>`).join('')}
         <button class="btn ghost small" data-go="lounge" style="margin-top:10px">Open the Elf Lounge →</button>
@@ -593,7 +631,7 @@ export function start(B, { playground = false } = {}) {
   function progressCard() {
     const all = memberList(), n = all.filter((m) => m.pulled).length;
     return `<section class="card">
-      <h2>🎩 Slips pulled</h2>
+      <h2>Slips pulled</h2>
       <p class="hint" style="margin:0">${n} of ${all.length} family members have pulled their slip</p>
       <div class="bar"><i style="width:${Math.round(n / Math.max(1, all.length) * 100)}%"></i></div>
       <div class="avatars">${all.map((m) => `<span class="av ${m.pulled ? '' : 'dim'}" title="${esc(m.name)}${m.pulled ? ' has pulled' : ' hasn’t pulled yet'}">${m.avatar}</span>`).join('')}</div>
@@ -643,7 +681,7 @@ export function start(B, { playground = false } = {}) {
       .concat(EMOJIS.map((e) => `<button type="button" class="chip" data-e="${e}">${e}</button>`));
     v.innerHTML = `
       <section class="card">
-        <h2>💬 Secret chats</h2>
+        <h2>Secret chats</h2>
         <div class="ctabs" role="tablist">
           <button data-go="chats" data-tab="giftee" class="${tab === 'giftee' ? 'on' : ''}">🎁 ${pulledMe ? esc(g.name) : 'My giftee'}<span class="badge">${tab !== 'giftee' && unread.giftee ? unread.giftee : ''}</span></button>
           <button data-go="chats" data-tab="santa" class="${tab === 'santa' ? 'on' : ''}">🎅 My Santa<span class="badge">${tab !== 'santa' && unread.santa ? unread.santa : ''}</span></button>
@@ -691,7 +729,7 @@ export function start(B, { playground = false } = {}) {
     });
     v.innerHTML = `
       <section class="card">
-        <div class="lounge-head"><span class="av">${a?.emoji || '🧝'}</span><div><h2 style="margin:0">🎄 Elf Lounge</h2>
+        <div class="lounge-head"><span class="av">${a?.emoji || '🧝'}</span><div><h2 style="margin:0">Elf Lounge</h2>
           <span class="hint" style="margin:0;display:block">${a ? `You appear as <b>${esc(a.name)}</b>. Real names are never shown here.` : 'Getting your secret animal…'}</span></div></div>
         <div class="msgs" id="msgs-lounge" style="margin-top:14px">${items.length ? items.join('') : '<p class="empty">The lounge is quiet… Start some festive gossip! 🦌</p>'}</div>
         <div class="chips">${['Who’s ready for Christmas? 🎄', 'Hint: my giftee will LOVE their gift 😏', 'Budget is so hard this year 😅'].map((q) => `<button type="button" class="chip" data-q="${esc(q)}">💡 ${esc(q)}</button>`).join('')}${EMOJIS.map((e) => `<button type="button" class="chip" data-e="${e}">${e}</button>`).join('')}</div>
@@ -708,19 +746,19 @@ export function start(B, { playground = false } = {}) {
     const inviteUrl = st.invite ? `${baseUrl()}#join=${st.eid}.${st.invite.code}` : '';
     const inviteMsg = `🎅 Ho ho ho! Join our ${s.name}!\n\nTap the link, create an account (or log in), then add your wishlist:\n${inviteUrl}`;
     v.innerHTML = `
-      <section class="card">
-        <h2>📩 Invite the family</h2>
+      <section class="card tag">
+        <h2>Invite the family</h2>
         ${!signup ? '<p class="hint" style="margin:0">The hat is filled, so sign-ups are closed.</p>' : playground
           ? `<div class="notice">🎮 <b>Playground:</b> on the real site, you share an invite link here (WhatsApp button + copy). To try being someone else, use the <b>logged in as</b> switcher in the yellow bar.</div>`
           : `<p class="hint">Share this link in the family WhatsApp group. Anyone who opens it can create an account and join, until you fill the hat.</p>
-             <p style="word-break:break-all;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px">${esc(inviteUrl || 'Loading…')}</p>
+             <p class="invite-url">${esc(inviteUrl || 'Loading…')}</p>
              <div style="display:flex;gap:8px;flex-wrap:wrap">
                <a class="btn green small" href="https://wa.me/?text=${encodeURIComponent(inviteMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
                <button class="btn ghost small" id="copy">Copy invite</button>
              </div>`}
       </section>
       <section class="card">
-        <h2>🎟️ Family (${all.length})</h2>
+        <h2>Family (${all.length})</h2>
         <p class="hint">${ready} of ${all.length} have finished their profile and wishlist.</p>
         ${all.map((m) => `<div class="linkbox"><span class="av">${m.avatar}</span><span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
           <span class="st">${signup ? (m.ready ? '✅ ready' : '✏️ setting up') : (m.pulled ? '🎩 pulled' : '⏳ not pulled')}</span>
@@ -728,7 +766,7 @@ export function start(B, { playground = false } = {}) {
         ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
       </section>
       <form class="card" id="sf">
-        <h2>⚙️ Settings</h2>
+        <h2>Settings</h2>
         <label>Event name <input id="s-name" name="name" maxlength="60" value="${esc(s.name)}"></label>
         <div class="row2">
           <label>Budget <input id="s-budget" name="budget" maxlength="30" value="${esc(s.budget)}"></label>
@@ -739,7 +777,7 @@ export function start(B, { playground = false } = {}) {
       </form>
       ${signup ? `
       <section class="card" style="text-align:center">
-        <div style="font-size:64px">🎩</div>
+        <div class="stage" style="height:200px;pointer-events:none">${HAT}</div>
         <h2>Fill the hat</h2>
         <p class="hint" style="margin:0 0 14px">This closes sign-ups and secretly decides who buys for whom. Then everyone pulls their own slip. Even you won’t see the matches.</p>
         <p class="err" id="err"></p>
