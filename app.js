@@ -27,17 +27,6 @@ export function start(B, { playground = false } = {}) {
   const baseUrl = () => location.origin + location.pathname;
   const safeHost = (u) => { try { return new URL(u).hostname; } catch { return 'link'; } };
 
-  function dateLabel(s) {
-    if (!s) return '';
-    const [y, m, d] = s.split('-').map(Number);
-    const dt = new Date(y, m - 1, d), today = new Date(); today.setHours(0, 0, 0, 0);
-    const days = Math.round((dt - today) / 86400000);
-    const pretty = dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-    if (days > 1) return `📅 ${pretty} · ${days} days to go`;
-    if (days === 1) return '📅 Tomorrow!';
-    if (days === 0) return '🎉 Gift day is today!';
-    return `📅 Was ${pretty}`;
-  }
   function timeLabel(ts) {
     const d = new Date(ts), t = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + t;
@@ -77,13 +66,9 @@ export function start(B, { playground = false } = {}) {
   })[e?.code] || 'Something went wrong. Please try again.';
 
   /* ======================= names & draw ======================= */
-  const CODE_ADJ = ['Sneaky', 'Sparkly', 'Cozy', 'Twinkly', 'Giggly', 'Mysterious', 'Cheeky', 'Glittery', 'Toasty', 'Whimsical', 'Sugary', 'Dashing'];
-  const CODE_NOUN = ['Gingerbread', 'Candy Cane', 'Snowflake', 'Mitten', 'Nutcracker', 'Pudding', 'Sleigh', 'Pinecone', 'Cocoa', 'Jingle Bell', 'Marshmallow', 'Snow Globe'];
   const ANIMAL_ADJ = ['Frosty', 'Jolly', 'Merry', 'Snowy', 'Tinsel', 'Fluffy', 'Jingly', 'Sleepy', 'Bouncy', 'Sparkle', 'Cocoa', 'Velvet'];
   const ANIMALS = [['🦌', 'Reindeer'], ['🐧', 'Penguin'], ['🐻‍❄️', 'Polar Bear'], ['🦉', 'Snowy Owl'], ['🦊', 'Arctic Fox'], ['🐕', 'Husky'], ['🐦', 'Robin'], ['🫎', 'Moose'], ['🦭', 'Seal'], ['🐇', 'Snow Hare'], ['🐿️', 'Squirrel'], ['🐑', 'Woolly Lamb']];
   const AVATARS = ['🎅', '🤶', '🧝', '⛄', '🦌', '🐧', '🍪', '🎄', '⭐', '🐻‍❄️', '🦊', '🧸'];
-  const QUESTIONS = ['What’s your favourite colour these days?', 'Coffee, tea or hot chocolate? ☕', 'What’s something you’ve wanted for ages?', 'Any new hobbies this year?', 'Sweet or savoury snacks? 🍫', 'What’s your comfort movie?', 'Useful gifts or fun gifts?', 'Anything you definitely DON’T want? 😅', 'Books, games or gadgets?', 'What would your perfect Saturday be?'];
-  const EMOJIS = ['🎄', '😂', '🤫', '👀', '🎁', '❤️', '🙏'];
 
   function drawNames(people) { // [{uid, household}] -> {giverUid: receiverUid} | null
     const n = people.length, norm = (s) => (s || '').trim().toLowerCase();
@@ -114,8 +99,6 @@ export function start(B, { playground = false } = {}) {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     wish: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4zm0 0s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4z"/>',
     chats: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>',
-    lounge: '<path d="M12 2 6 10h3l-4 6h5v5h4v-5h5l-4-6h3z"/>',
-    org: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
   };
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
   const HAT = `<svg class="hat" viewBox="0 0 210 200" aria-hidden="true">
@@ -155,7 +138,7 @@ export function start(B, { playground = false } = {}) {
   let authGen = 0;
   B.onUser(async (u) => {
     const gen = ++authGen;
-    ui.chatTab = 'giftee'; ui.armed = null;
+    ui.chatTab = 'group'; ui.armed = null;
     unwatchAll();
     st = blank();
     if (!u) { st.mode = 'auth'; return render(); }
@@ -375,14 +358,13 @@ export function start(B, { playground = false } = {}) {
         <p style="margin:6px 0 0"><b>Joining your family’s?</b> Open the invite link your organizer shared (for example in the family WhatsApp group).</p>
       </section>
       <form class="card" id="cf">
-        <h2>Or start a new one</h2>
-        <p class="hint">You’ll be the organizer. Next you’ll get an invite link to share with the family.</p>
+        <h2>Start a Secret Santa</h2>
+        <p class="hint">You’ll be the organizer and get an invite link to share with your family.</p>
         <label>Event name <input id="c-name" name="name" maxlength="60" value="Family Secret Santa ${YEAR}"></label>
         <div class="row2">
           <label>Budget <input id="c-budget" name="budget" maxlength="30" value="RM 50"></label>
           <label>Gift exchange date <input id="c-date" name="date" type="date"></label>
         </div>
-        <label>Note for everyone (optional) <textarea id="c-note" name="note" maxlength="300" placeholder="e.g. Homemade gifts get bonus points! 🍪"></textarea></label>
         <p class="err" id="err"></p>
         <button class="btn full">Create Secret Santa 🎩</button>
       </form>`;
@@ -392,7 +374,7 @@ export function start(B, { playground = false } = {}) {
       const v = Object.fromEntries(new FormData(f));
       const btn = f.querySelector('button.full'); btn.disabled = true;
       const eid = rid(9), code = rid(6), me = uid(), now = Date.now();
-      const settings = { name: v.name.trim() || `Family Secret Santa ${YEAR}`, budget: v.budget.trim(), date: v.date, note: v.note.trim(), organizerUid: me, organizerName: st.user.name };
+      const settings = { name: v.name.trim() || `Family Secret Santa ${YEAR}`, budget: v.budget.trim(), date: v.date, note: '', organizerUid: me, organizerName: st.user.name };
       try {
         await B.set(`events/${eid}`, { settings, phase: 'signup', createdAt: now, members: { [me]: { name: st.user.name, avatar: pick(AVATARS), ready: false, pulled: false, joinedAt: now } } });
         await B.update({
@@ -403,7 +385,7 @@ export function start(B, { playground = false } = {}) {
         await claimAnimal(eid);
         confetti();
         openEvent(eid);
-        toast('Created! Set up your profile, then share the invite 👑');
+        toast('Created! Add your wishlist, then invite your family.');
       } catch (ex) {
         console.error(ex);
         $app.querySelector('#err').textContent = 'Couldn’t create it. Check your connection and the Firebase rules (see README).';
@@ -413,36 +395,37 @@ export function start(B, { playground = false } = {}) {
   }
 
   /* ---------- event shell ---------- */
+  function unreadCounts() {
+    const c = {
+      giftee: msgsOf(st.threads.giftee).filter((m) => m.from === 'giftee').length,
+      santa: msgsOf(st.threads.santa).filter((m) => m.from === 'santa').length,
+      group: st.lounge.filter((m) => m.n !== st.animal?.name).length,
+    };
+    const u = Object.fromEntries(Object.entries(c).map(([k, n]) => [k, Math.max(0, n - store.get(seenKey(k), 0))]));
+    return { c, u, total: u.giftee + u.santa + u.group };
+  }
+
   function eventView() {
     const me = meM();
     if (!me) {
-      $app.innerHTML = `<section class="card" style="text-align:center"><div style="font-size:48px">🤔</div><h2>You’re not in this Secret Santa anymore</h2>
+      $app.innerHTML = `<section class="card" style="text-align:center"><h2>You’re no longer in this Secret Santa</h2>
         <p class="hint">The organizer may have removed you. Ask them for a new invite link.</p><button class="btn ghost small" id="x">Log out</button></section>`;
       $app.querySelector('#x').addEventListener('click', () => B.signOut());
       return;
     }
-    if (!st.profiles[uid()]) return profileView(true, $app);
-    if (!me.ready) return wishlistView(true, $app);
-
-    const sn = (k) => store.get(seenKey(k), 0);
-    const cG = msgsOf(st.threads.giftee).filter((m) => m.from === 'giftee').length;
-    const cS = msgsOf(st.threads.santa).filter((m) => m.from === 'santa').length;
-    const cL = st.lounge.filter((m) => m.n !== st.animal?.name).length;
-    const unreadChats = Math.max(0, cG - sn('giftee')) + Math.max(0, cS - sn('santa'));
-    const unreadLounge = Math.max(0, cL - sn('lounge'));
-    const tabs = [['home', 'Home', ''], ['wish', 'Wishlist', ''], ['chats', 'Chats', unreadChats || ''], ['lounge', 'Lounge', unreadLounge || '']];
-    if (isOrg()) tabs.push(['org', 'Organizer', '']);
-    if (ui.view !== 'me' && !tabs.some(([k]) => k === ui.view)) ui.view = 'home';
+    if (!me.ready) return setupView($app);
+    if (!['home', 'wish', 'chats', 'me'].includes(ui.view)) ui.view = 'home';
+    const tabs = [['home', 'Home', ''], ['wish', 'My list', ''], ['chats', 'Chat', unreadCounts().total || '']];
     const s = st.ev.settings;
     $app.innerHTML = `
       <header class="topbar">
         <div class="tb-title"><span class="tb-event">${esc(s.name)}</span><span class="tb-sub">${esc(subline(s))}</span></div>
-        <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile">${me.avatar}</button>
+        <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile and settings">${me.avatar}</button>
       </header>
       <div id="view"></div>
       <nav class="tabbar" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}" aria-current="${ui.view === k ? 'page' : 'false'}">${icon(k)}<span>${l}</span><span class="badge">${b}</span></button>`).join('')}</nav>`;
     const v = $app.querySelector('#view');
-    ({ home: homeView, wish: (x) => wishlistView(false, x), chats: chatsView, lounge: loungeView, org: orgView, me: (x) => profileView(false, x) })[ui.view](v);
+    ({ home: homeView, wish: myListView, chats: chatView, me: meView })[ui.view](v);
   }
 
   function subline(s) {
@@ -456,171 +439,144 @@ export function start(B, { playground = false } = {}) {
     }
     return parts.length ? parts.join(', ') : 'Secret Santa';
   }
-  function eventHeader() {
-    const s = st.ev.settings;
-    return `<header class="hero"><h1>${esc(s.name)}</h1><div class="pills">
-      ${s.budget ? `<span class="pill">💰 Budget: ${esc(s.budget)}</span>` : ''}
-      ${s.date ? `<span class="pill">${esc(dateLabel(s.date))}</span>` : ''}</div></header>`;
-  }
 
-  /* ---------- 2. profile (+ account) ---------- */
-  function profileView(onboarding, target) {
-    const me = meM(), p = st.profiles[uid()] || {}, locked = st.ev.phase !== 'signup';
-    const households = [...new Set(Object.values(st.profiles).map((x) => x.household).filter(Boolean))];
-    target.innerHTML = `
-      ${onboarding ? `<header class="hero"><div class="big">${me.avatar}</div><h1>Welcome, ${esc(me.name)}!</h1><p>Let’s set you up so your Secret Santa knows what you like.</p></header>` : ''}
-      <form class="card" id="pf">
-        ${onboarding ? '<span class="step">Step 1 of 2 · Your profile</span>' : ''}
-        <h2>Your profile</h2>
-        <b style="font-size:14px">Pick an avatar</b>
-        <div class="avatar-pick">${AVATARS.map((a, i) => `<label><input type="radio" id="av-${i}" name="avatar" value="${a}" ${a === me.avatar ? 'checked' : ''}><span>${a}</span></label>`).join('')}</div>
-        <label>Household (optional)
-          <input id="p-hh" name="household" maxlength="30" value="${esc(p.household)}" placeholder="e.g. Tan family" list="hh" ${locked ? 'disabled' : ''}>
-        </label>
-        <datalist id="hh">${households.map((h) => `<option value="${esc(h)}">`).join('')}</datalist>
-        <p class="hint">${locked ? 'The hat is filled, so households are locked.' : 'People in the same household never draw each other. Use the exact same spelling.'}</p>
-        <div class="row2">
-          <label>Favourite colour <input id="p-col" name="colour" maxlength="40" value="${esc(p.colour)}" placeholder="e.g. Forest green"></label>
-          <label>Sizes <input id="p-size" name="sizes" maxlength="60" value="${esc(p.sizes)}" placeholder="e.g. Shirt M, shoe 41"></label>
-        </div>
-        <label>I love… <textarea id="p-like" name="likes" maxlength="200" placeholder="e.g. Board games, matcha, anything cats">${esc(p.likes)}</textarea></label>
-        <label>Please, no… <textarea id="p-dis" name="dislikes" maxlength="200" placeholder="e.g. Scented candles, more mugs">${esc(p.dislikes)}</textarea></label>
-        <p class="err" id="err"></p>
-        <button class="btn full ${onboarding ? '' : 'green'}">${onboarding ? 'Next: my wishlist →' : 'Save profile'}</button>
+  /* ---------- shared bits ---------- */
+  const val = (root, sel) => (root.querySelector(sel)?.value || '').trim();
+  function avatarPicker(current) {
+    return `<div class="avatar-pick">${AVATARS.map((a, i) => `<label><input type="radio" id="av-${i}" name="avatar" value="${a}" ${a === current ? 'checked' : ''}><span>${a}</span></label>`).join('')}</div>`;
+  }
+  function bindAvatar(root) {
+    root.querySelectorAll('input[name=avatar]').forEach((r) => r.addEventListener('change', () => B.set(`events/${st.eid}/members/${uid()}/avatar`, r.value)));
+  }
+  function householdField(p) {
+    const hh = [...new Set(Object.values(st.profiles).map((x) => x.household).filter(Boolean))];
+    return `<label>Household (optional) <input id="p-hh" maxlength="30" value="${esc(p.household)}" placeholder="e.g. Tan family" list="hh"></label>
+      <datalist id="hh">${hh.map((h) => `<option value="${esc(h)}">`).join('')}</datalist>
+      <p class="hint">People with the same household won’t draw each other. Handy for couples.</p>`;
+  }
+  function wishEditor(items) {
+    return `<div>${items.length ? items.map((it) => `
+        <div class="wish">
+          <div class="body"><span>${esc(it.text)}</span>${it.link ? `<br><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(safeHost(it.link))}</a>` : ''}</div>
+          <button class="icon-btn" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}">✕</button>
+        </div>`).join('') : '<p class="empty">No wishes yet. Add your first one below.</p>'}</div>
+      <form class="addwish" id="add">
+        <input id="w-text" maxlength="100" placeholder="Something you’d like, e.g. wool socks" aria-label="Wish" class="full">
+        <input id="w-link" class="full" type="text" inputmode="url" autocapitalize="off" maxlength="300" placeholder="Shop link (optional)" aria-label="Shop link">
+        <button class="btn green full">Add to list</button>
       </form>
-      ${onboarding ? '' : `
-      <section class="card">
-        <h2>Account</h2>
-        <p style="margin:0 0 4px">Logged in as <b>${esc(st.user.name)}</b></p>
-        <p class="hint">${esc(B.email())}</p>
-        ${st.animal ? `<p class="hint">In the Elf Lounge you’re <b>${st.animal.emoji} ${esc(st.animal.name)}</b>. Shh! 🤫</p>` : ''}
-        ${st.eids.length > 1 ? `<label>Switch Secret Santa <select id="p-ev">${st.eids.map((id) => `<option value="${esc(id)}" ${id === st.eid ? 'selected' : ''}>${id === st.eid ? esc(st.ev.settings.name) : 'Another Secret Santa'}</option>`).join('')}</select></label>` : ''}
-        <button class="btn ghost small" id="logout">Log out</button>
-      </section>`}`;
-    const f = target.querySelector('#pf');
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const d = Object.fromEntries(new FormData(f));
-      const prof = { household: locked ? (p.household || '') : (d.household || '').trim(), colour: d.colour.trim(), sizes: d.sizes.trim(), likes: d.likes.trim(), dislikes: d.dislikes.trim() };
-      try {
-        await B.update({ [`profiles/${st.eid}/${uid()}`]: prof, [`events/${st.eid}/members/${uid()}/avatar`]: d.avatar || me.avatar });
-        if (!onboarding) toast('Profile saved ✓');
-      } catch (ex) { console.error(ex); target.querySelector('#err').textContent = 'Couldn’t save. Check your connection.'; }
-    });
-    target.querySelector('#logout')?.addEventListener('click', () => B.signOut());
-    target.querySelector('#p-ev')?.addEventListener('change', (e) => openEvent(e.target.value));
+      <p class="err" id="w-err"></p>`;
   }
-
-  /* ---------- 3. my wishlist ---------- */
-  const stars = (n) => '⭐'.repeat(n || 1);
-  function wishlistView(onboarding, target) {
-    const items = wl(uid()), s = st.ev.settings;
-    target.innerHTML = `
-      ${onboarding ? `<header class="hero"><div class="big">📝</div><h1>Your ${YEAR} wishlist</h1><p>Your Secret Santa sees this after they pull your name.</p></header>` : ''}
-      <section class="card">
-        ${onboarding ? '<span class="step">Step 2 of 2 · Your wishlist</span>' : ''}
-        <h2>My ${YEAR} wishlist</h2>
-        <p class="hint">Add a few ideas at different prices.${s.budget ? ` The budget is ${esc(s.budget)}.` : ''} You can change it anytime; your Santa sees updates straight away.</p>
-        <div id="list">${items.length ? items.map((it) => `
-          <div class="wish">
-            <span class="stars" title="${['', 'Nice to have', 'Really want', 'Dream gift'][it.stars] || ''}">${stars(it.stars)}</span>
-            <div class="body"><span>${esc(it.text)}</span>${it.link ? `<br><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(safeHost(it.link))} ↗</a>` : ''}</div>
-            <button class="icon-btn" data-del="${esc(it.id)}" aria-label="Remove ${esc(it.text)}">✕</button>
-          </div>`).join('') : '<p class="empty">Nothing here yet. What would make you smile this Christmas? 🎁</p>'}</div>
-        <form class="addwish" id="add">
-          <input id="w-text" name="text" maxlength="100" placeholder="e.g. Cosy wool socks" aria-label="Wish">
-          <select id="w-stars" name="stars" aria-label="How much you want it"><option value="1">⭐ Nice</option><option value="2" selected>⭐⭐ Really want</option><option value="3">⭐⭐⭐ Dream</option></select>
-          <input id="w-link" name="link" class="full" type="text" inputmode="url" autocapitalize="off" maxlength="300" placeholder="Link (optional), e.g. shopee.com.my/…" aria-label="Link">
-          <button class="btn green full">+ Add to my wishlist</button>
-        </form>
-        <p class="err" id="err"></p>
-        ${onboarding ? `<button class="btn full" id="done" ${items.length ? '' : 'disabled'}>Finish & go to my dashboard 🎄</button>` : ''}
-      </section>`;
-    target.querySelector('#add').addEventListener('submit', async (e) => {
+  function bindWishEditor(root) {
+    root.querySelector('#add').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const err = target.querySelector('#err');
-      const text = target.querySelector('#w-text').value.trim();
-      let link = target.querySelector('#w-link').value.trim();
-      if (!text) { err.textContent = 'Type what you’d like first.'; return; }
+      const err = root.querySelector('#w-err');
+      const text = val(root, '#w-text');
+      let link = val(root, '#w-link');
+      if (!text) { err.textContent = 'Type a wish first.'; return; }
       if (link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
-      try { if (link) new URL(link); } catch { err.textContent = 'That link doesn’t look right.'; return; }
-      target.querySelector('#w-text').value = ''; target.querySelector('#w-link').value = '';
+      try { if (link) new URL(link); } catch { err.textContent = 'That link doesn’t look right. Check it, or leave it empty.'; return; }
+      root.querySelector('#w-text').value = ''; root.querySelector('#w-link').value = '';
       try {
-        await B.push(`wishlists/${st.eid}/${uid()}`, { text: text.slice(0, 100), link, stars: +target.querySelector('#w-stars').value, ts: Date.now() });
+        await B.push(`wishlists/${st.eid}/${uid()}`, { text: text.slice(0, 100), link, ts: Date.now() });
         document.getElementById('w-text')?.focus();
-      } catch (ex) { console.error(ex); err.textContent = 'Couldn’t save. Check your connection.'; }
+      } catch (ex) { console.error(ex); err.textContent = 'Couldn’t save. Check your connection and try again.'; }
     });
-    target.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => B.set(`wishlists/${st.eid}/${uid()}/${b.dataset.del}`, null)));
-    target.querySelector('#done')?.addEventListener('click', async () => {
-      await B.set(`events/${st.eid}/members/${uid()}/ready`, true);
+    root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => B.set(`wishlists/${st.eid}/${uid()}/${b.dataset.del}`, null)));
+  }
+
+  /* ---------- first-time setup: avatar + wishlist ---------- */
+  function setupView(target) {
+    const me = meM(), p = st.profiles[uid()] || {}, items = wl(uid()), signup = st.ev.phase === 'signup';
+    target.innerHTML = `
+      <header class="hero"><h1>Hi ${esc(me.name)}!</h1><p>Add a few gift ideas so your Secret Santa knows what to get you.</p></header>
+      <section class="card"><h2>Pick your avatar</h2>${avatarPicker(me.avatar)}</section>
+      <section class="card"><h2>Your wishlist</h2>${wishEditor(items)}</section>
+      <section class="card">
+        <label>Anything else your Santa should know? (optional)
+          <textarea id="p-hints" maxlength="300" placeholder="Sizes, favourite colours, things you don’t want…">${esc(p.hints)}</textarea></label>
+        ${signup ? householdField(p) : ''}
+        <button class="btn full" id="done" ${items.length ? '' : 'disabled'}>${items.length ? 'Done' : 'Add at least one wish to continue'}</button>
+      </section>`;
+    bindAvatar(target);
+    bindWishEditor(target);
+    target.querySelector('#done').addEventListener('click', async () => {
+      await B.update({
+        [`profiles/${st.eid}/${uid()}`]: { hints: val(target, '#p-hints'), household: signup ? val(target, '#p-hh') : (p.household || '') },
+        [`events/${st.eid}/members/${uid()}/ready`]: true,
+      });
       confetti();
-      if (isOrg()) { ui.view = 'org'; toast('All set! Now invite the family 👑'); }
     });
   }
 
-  /* ---------- 4 & 5. home: hat, match, their wishlist ---------- */
+  /* ---------- home ---------- */
   function homeView(v) {
-    const ev = st.ev, all = memberList(), me = meM();
-    let html = '';
+    const ev = st.ev, all = memberList(), me = meM(), s = st.secret;
+    const pulledN = all.filter((m) => m.pulled).length;
     if (ev.phase === 'signup') {
       const ready = all.filter((m) => m.ready).length;
-      html += `
+      v.innerHTML = (isOrg() ? inviteCard() : `
+        <section class="card tag" style="text-align:center">
+          <h2>You’re in! 🎉</h2>
+          <p class="hint" style="margin:0">${esc(ev.settings.organizerName)} will draw names once everyone has joined. Come back then to pull your slip.</p>
+        </section>`) + `
         <section class="card">
-          <h2>Who’s in</h2>
-          <p class="hint">${all.length} joined · ${ready} wishlist${ready === 1 ? '' : 's'} ready</p>
-          ${all.map((m) => `<div class="member"><span class="av">${m.avatar}</span><span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''} ${m.uid === ev.settings.organizerUid ? '<span class="crown">👑 organizer</span>' : ''}</span>
-            <span class="st">${m.ready ? '✅ ready' : '✏️ setting up'}</span></div>`).join('')}
+          <h2>Who’s in (${all.length})</h2>
+          ${all.map((m) => `<div class="member"><span class="av">${m.avatar}</span>
+            <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
+            <span class="st">${m.ready ? '✓ Ready' : 'Setting up'}</span>
+            ${isOrg() && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
+          ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
         </section>
-        <section class="card" style="text-align:center"><div style="font-size:56px">⏳</div>
-          ${isOrg() ? '<p style="margin:6px 0 12px">When everyone’s in, fill the hat from your organizer tab.</p><button class="btn small" data-go="org">👑 Go to organizer tab</button>'
-            : `<p style="margin:6px 0 0">Waiting for <b>${esc(ev.settings.organizerName)}</b> to fill the hat with names…</p>`}
-        </section>`;
-    } else if (!me.pulled || !st.secret) {
-      html += `
+        ${isOrg() ? `
         <section class="card" style="text-align:center">
-          <h2>The hat is full!</h2>
-          <p class="hint" style="margin:0">Make sure nobody’s peeking, then tap the hat to pull your slip.</p>
+          <h2>Draw names</h2>
+          <p class="hint">When everyone’s in, draw names. Each person then pulls their own slip. Even you won’t see who got who.</p>
+          <p class="err" id="err"></p>
+          <button class="btn full" id="fill">${ui.armed === 'fill' ? `${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to draw` : 'Draw names'}</button>
+        </section>` : ''}`;
+    } else if (!me.pulled || !s) {
+      v.innerHTML = `
+        <section class="card" style="text-align:center">
+          <h2>Names are in the hat!</h2>
+          <p class="hint" style="margin:0">Tap the hat to pull your slip.</p>
           <button class="stage" id="stage" aria-label="Pull your slip from the hat"><span class="slip">?</span>${HAT}</button>
-          <p class="tap">👆 Tap the hat</p>
-        </section>` + progressCard();
+          <p class="hint" style="margin:0">${pulledN} of ${all.length} have pulled their slip</p>
+        </section>`;
     } else {
-      const s = st.secret, g = members()[s.gifteeUid] || { name: s.gifteeName, avatar: '🎁' }, gp = st.profiles[s.gifteeUid] || {};
+      const g = members()[s.gifteeUid] || { name: s.gifteeName, avatar: '🎁' }, gp = st.profiles[s.gifteeUid] || {};
       const items = wl(s.gifteeUid), res = st.reserved;
-      const facts = [['🎨 Favourite colour', gp.colour], ['📏 Sizes', gp.sizes], ['❤️ Loves', gp.likes, 1], ['🙅 Please, no', gp.dislikes, 1]].filter((f) => f[1]);
-      html += `
+      v.innerHTML = `
         <section class="card match tag">
-          <p class="to">You’re the Secret Santa for</p>
+          <p class="to">You’re buying for</p>
           <div class="who">${esc(g.name)}</div>
           <div class="av lg" style="margin:16px auto 4px">${g.avatar}</div>
-          <p class="codename">Your secret codename is <b>🎅 ${esc(s.codename)}</b>.<br>When you chat, ${esc(g.name)} only sees this name.</p>
-          ${ev.settings.note ? `<blockquote style="text-align:left">📝 ${esc(ev.settings.note)}</blockquote>` : ''}
-          ${facts.length ? `<div class="facts">${facts.map(([k, val, w]) => `<div class="fact ${w ? 'wide' : ''}"><b>${k}</b>${esc(val)}</div>`).join('')}</div>` : ''}
+          ${gp.hints ? `<blockquote>${esc(gp.hints)}</blockquote>` : ''}
         </section>
         <section class="card">
           <h2>${esc(g.name)}’s wishlist</h2>
-          <p class="hint">Tick what you’re buying. Only you can see your ticks 🤫</p>
           ${items.length ? items.map((it) => `
             <div class="wish ${res[it.id] ? 'got' : ''}">
-              <span class="stars">${stars(it.stars)}</span>
-              <div class="body"><span>${esc(it.text)}</span>${it.link ? `<br><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(safeHost(it.link))} ↗</a>` : ''}
+              <div class="body"><span>${esc(it.text)}</span>${it.link ? `<br><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(safeHost(it.link))}</a>` : ''}
                 <label class="tick"><input type="checkbox" id="r-${esc(it.id)}" data-res="${esc(it.id)}" ${res[it.id] ? 'checked' : ''}> I’m getting this</label></div>
-            </div>`).join('') : `<p class="empty">${esc(g.name)} hasn’t added anything yet. Ask them in the chat!</p>`}
-          <button class="btn green full" data-go="chats" data-tab="giftee" style="margin-top:12px">💬 Chat with ${esc(g.name)} as ${esc(s.codename)}</button>
-        </section>` + progressCard();
+            </div>`).join('') : `<p class="empty">${esc(g.name)} hasn’t added any wishes yet. Ask them in Chat.</p>`}
+          <button class="btn green full" data-go="chats" data-tab="giftee" style="margin-top:12px">Message ${esc(g.name)} secretly</button>
+        </section>
+        ${isOrg() ? `<p class="hint" style="text-align:center;color:rgba(255,255,255,.85)">${pulledN} of ${all.length} have pulled their slip</p>` : ''}`;
     }
-    const last = st.lounge.slice(-2);
-    html += `
-      <section class="card">
-        <h2>Elf Lounge</h2>
-        <p class="hint">The family group chat, where everyone is a secret Christmas animal.</p>
-        ${last.map((m) => `<div class="member"><span class="av">${m.e}</span><span class="nm" style="font-weight:400"><b>${esc(m.n)}:</b> ${esc(m.text)}</span></div>`).join('')}
-        <button class="btn ghost small" data-go="lounge" style="margin-top:10px">Open the Elf Lounge →</button>
-      </section>`;
-    v.innerHTML = html;
+
+    v.querySelector('#copy')?.addEventListener('click', async (e) => { const ok = await copyText(inviteMessage()); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
+    v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.rm;
+      if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
+      ui.armed = null;
+      await B.set(`events/${st.eid}/members/${id}`, null);
+      toast('Removed');
+    }));
+    v.querySelector('#fill')?.addEventListener('click', (e) => drawAll(e.currentTarget, v.querySelector('#err')));
     v.querySelector('#stage')?.addEventListener('click', async (e) => {
       const stg = e.currentTarget;
       if (stg.classList.contains('pulling')) return;
-      if (!st.secret) { toast('Hmm, your slip isn’t ready yet. Try again in a moment.'); return; }
       stg.classList.add('pulling');
       await sleep(1900);
       await B.set(`events/${st.eid}/members/${uid()}/pulled`, true);
@@ -628,83 +584,107 @@ export function start(B, { playground = false } = {}) {
     });
     v.querySelectorAll('[data-res]').forEach((c) => c.addEventListener('change', () => B.set(`reserved/${st.eid}/${uid()}/${c.dataset.res}`, c.checked || null)));
   }
-  function progressCard() {
-    const all = memberList(), n = all.filter((m) => m.pulled).length;
-    return `<section class="card">
-      <h2>Slips pulled</h2>
-      <p class="hint" style="margin:0">${n} of ${all.length} family members have pulled their slip</p>
-      <div class="bar"><i style="width:${Math.round(n / Math.max(1, all.length) * 100)}%"></i></div>
-      <div class="avatars">${all.map((m) => `<span class="av ${m.pulled ? '' : 'dim'}" title="${esc(m.name)}${m.pulled ? ' has pulled' : ' hasn’t pulled yet'}">${m.avatar}</span>`).join('')}</div>
+
+  const inviteUrl = () => (st.invite ? `${baseUrl()}#join=${st.eid}.${st.invite.code}` : '');
+  const inviteMessage = () => `🎅 Join our ${st.ev.settings.name}!\n\nOpen this link, make an account and add your wishlist:\n${inviteUrl()}`;
+  function inviteCard() {
+    return `<section class="card tag">
+      <h2>Invite your family</h2>
+      ${playground
+        ? '<p class="hint" style="margin:0">On the real site, you’d share an invite link here. In the playground, use the yellow bar at the top to switch to another family member.</p>'
+        : `<p class="hint">Share this link in your family chat. Anyone with it can join until you draw names.</p>
+           <p class="invite-url">${esc(inviteUrl() || 'Loading…')}</p>
+           <div style="display:flex;gap:8px;flex-wrap:wrap">
+             <a class="btn green small" href="https://wa.me/?text=${encodeURIComponent(inviteMessage())}" target="_blank" rel="noopener">Share on WhatsApp</a>
+             <button class="btn ghost small" id="copy">Copy link</button>
+           </div>`}
     </section>`;
   }
 
-  /* ---------- 6. secret 1-to-1 chats ---------- */
-  function chatsView(v) {
-    const s = st.secret;
-    if (st.ev.phase === 'signup' || !s) {
-      v.innerHTML = `<section class="card" style="text-align:center"><div style="font-size:56px">💬</div><h2>Chats open after the draw</h2>
-        <p class="hint" style="margin:0">Once the hat is filled, you can chat secretly with your giftee, and your Santa can chat with you.</p>
-        <p style="margin:14px 0 0"><button class="btn ghost small" data-go="lounge">Meanwhile, visit the Elf Lounge →</button></p></section>`;
-      return;
+  async function drawAll(btn, err) {
+    const all = memberList();
+    if (all.length < 3) { err.textContent = 'You need at least 3 people to draw names.'; return; }
+    if (ui.armed !== 'fill') { ui.armed = 'fill'; render(); return; }
+    ui.armed = null;
+    btn.disabled = true;
+    const a = drawNames(all.map((m) => ({ uid: m.uid, household: st.profiles[m.uid]?.household })));
+    if (!a) { err.textContent = 'Can’t draw with these households: one household has more than half the people. Edit households, then try again.'; btn.disabled = false; return; }
+    const thread = Object.fromEntries(all.map((m) => [m.uid, rid(12)])); // thread[giver] = giver↔giftee chat
+    const santaOf = Object.fromEntries(Object.entries(a).map(([gv, r]) => [r, gv]));
+    const updates = {};
+    for (const m of all) {
+      updates[`secret/${st.eid}/${m.uid}`] = {
+        gifteeUid: a[m.uid], gifteeName: members()[a[m.uid]].name,
+        gifteeThread: thread[m.uid], santaThread: thread[santaOf[m.uid]],
+      };
     }
-    const tab = ui.chatTab, me = meM();
-    const g = members()[s.gifteeUid] || { name: s.gifteeName };
-    const pulledMe = !!me.pulled;
-    const t = tab === 'giftee' ? st.threads.giftee : st.threads.santa;
-    const tid = tab === 'giftee' ? s.gifteeThread : s.santaThread;
-    const role = tab === 'giftee' ? 'santa' : 'giftee';
-    const can = tab === 'giftee' ? pulledMe : true;
-    const msgs = msgsOf(t), guess = t?.guess?.name, revealed = t?.revealed?.name;
-    const cG = msgsOf(st.threads.giftee).filter((m) => m.from === 'giftee').length;
-    const cS = msgsOf(st.threads.santa).filter((m) => m.from === 'santa').length;
-    if (can) store.set(seenKey(tab), tab === 'giftee' ? cG : cS);
-    const unread = { giftee: Math.max(0, cG - store.get(seenKey('giftee'), 0)), santa: Math.max(0, cS - store.get(seenKey('santa'), 0)) };
-    let intro;
-    if (tab === 'giftee') {
-      intro = !can ? 'Pull your slip from the hat first to find out who you’re chatting with! 🎩' : `
-        You’re chatting as <b>🎅 ${esc(s.codename)}</b>. Ask sneaky questions to find the perfect gift!
-        ${guess ? `<div class="alert">${guess === me.name ? `😱 ${esc(g.name)} has guessed it’s you!` : `🕵️ ${esc(g.name)} thinks their Santa is <b>${esc(guess)}</b>. Wrong! 😏`}</div>` : ''}
-        <div class="row">${revealed ? `<span>🎭 You’ve revealed yourself to ${esc(g.name)}.</span>`
-          : `<button class="btn ghost small" id="reveal">${ui.armed === 'reveal' ? `Sure? ${esc(g.name)} will see your name. Tap again` : '🎭 Reveal who I am'}</button>`}</div>`;
+    try {
+      await B.update(updates);
+      await B.set(`events/${st.eid}/phase`, 'drawing');
+      confetti();
+    } catch (ex) { console.error(ex); err.textContent = 'Couldn’t draw names. Check your connection and try again.'; btn.disabled = false; }
+  }
+
+  /* ---------- my list ---------- */
+  function myListView(v) {
+    const p = st.profiles[uid()] || {};
+    v.innerHTML = `
+      <section class="card"><h2>My wishlist</h2>${wishEditor(wl(uid()))}</section>
+      <form class="card" id="hf">
+        <label>Notes for your Santa
+          <textarea id="p-hints" maxlength="300" placeholder="Sizes, favourite colours, things you don’t want…">${esc(p.hints)}</textarea></label>
+        <button class="btn green small">Save notes</button>
+      </form>`;
+    bindWishEditor(v);
+    v.querySelector('#hf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await B.set(`profiles/${st.eid}/${uid()}/hints`, val(v, '#p-hints'));
+      toast('Notes saved');
+    });
+  }
+
+  /* ---------- chat: giftee / my Santa / group ---------- */
+  function chatView(v) {
+    const drawn = st.ev.phase !== 'signup' && !!st.secret;
+    const me = meM(), s = st.secret || {}, a = st.animal;
+    const g = members()[s.gifteeUid] || { name: s.gifteeName || 'Your giftee' };
+    const canGiftee = drawn && !!me.pulled;
+    if ((ui.chatTab === 'giftee' && !canGiftee) || (ui.chatTab === 'santa' && !drawn)) ui.chatTab = 'group';
+    const tab = ui.chatTab;
+    const { c, u } = unreadCounts();
+    store.set(seenKey(tab), c[tab]);
+    u[tab] = 0;
+
+    let rows = [], intro = '', send;
+    if (tab === 'group') {
+      rows = st.lounge.map((m) => ({ mine: a && m.n === a.name, who: `${m.e} ${m.n}`, text: m.text, ts: m.ts }));
+      intro = a ? `Everyone here shows up as a secret animal. You’re <b>${a.emoji} ${esc(a.name)}</b>.` : 'Getting your secret animal…';
+      if (a) send = (text) => B.push(`lounge/${st.eid}`, { n: a.name, e: a.emoji, text, ts: Date.now() });
+      else if (st.animalLoaded && !st.claiming) { st.claiming = true; claimAnimal(st.eid).catch(console.error); }
+    } else if (tab === 'giftee') {
+      rows = msgsOf(st.threads.giftee).map((m) => ({ mine: m.from === 'santa', who: m.from === 'santa' ? 'You' : g.name, text: m.text, ts: m.ts }));
+      intro = `${esc(g.name)} sees your messages as coming from “🎅 Secret Santa”.`;
+      send = (text) => B.push(`threads/${st.eid}/${s.gifteeThread}/messages`, { from: 'santa', text, ts: Date.now() });
     } else {
-      const others = memberList().filter((m) => m.uid !== uid()).map((m) => m.name);
-      intro = revealed ? `🎉 Your Secret Santa is <b>${esc(revealed)}</b>!`
-        : `Your Santa goes by <b>🎅 ${esc(s.santaCodename)}</b>. Who could it be? 🤔
-          <div class="row"><select id="guess" aria-label="Guess your Santa"><option value="">${guess ? 'Change my guess…' : 'Make a guess…'}</option>
-            ${others.map((n) => `<option ${guess === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-          ${guess ? `<div class="alert">Your guess: ${esc(guess)}. Your Santa can see it 👀</div>` : ''}`;
+      rows = msgsOf(st.threads.santa).map((m) => ({ mine: m.from === 'giftee', who: m.from === 'giftee' ? 'You' : '🎅 Secret Santa', text: m.text, ts: m.ts }));
+      intro = 'Your Secret Santa can ask you questions here. You won’t see who they are.';
+      send = (text) => B.push(`threads/${st.eid}/${s.santaThread}/messages`, { from: 'giftee', text, ts: Date.now() });
     }
-    const theirName = tab === 'giftee' ? g.name : (revealed || `🎅 ${s.santaCodename}`);
-    const items = msgs.map((m) => `<div class="msg ${m.from === role ? 'me' : ''}"><span class="w">${m.from === role ? 'You' : esc(theirName)}</span><div class="bub">${esc(m.text)}</div><span class="t">${timeLabel(m.ts)}</span></div>`);
-    if (revealed) items.push(`<div class="msg sys"><div class="bub">🎭 ${tab === 'giftee' ? 'You revealed yourself' : `${esc(revealed)} revealed themselves as your Santa`}!</div></div>`);
-    const chips = (tab === 'giftee' ? shuffle([...QUESTIONS]).slice(0, 3).map((q) => `<button type="button" class="chip" data-q="${esc(q)}">💡 ${esc(q)}</button>`) : [])
-      .concat(EMOJIS.map((e) => `<button type="button" class="chip" data-e="${e}">${e}</button>`));
+    const segs = [['giftee', canGiftee ? g.name : 'Your giftee', !canGiftee], ['santa', 'Your Santa', !drawn], ['group', 'Group', false]];
     v.innerHTML = `
       <section class="card">
-        <h2>Secret chats</h2>
-        <div class="ctabs" role="tablist">
-          <button data-go="chats" data-tab="giftee" class="${tab === 'giftee' ? 'on' : ''}">🎁 ${pulledMe ? esc(g.name) : 'My giftee'}<span class="badge">${tab !== 'giftee' && unread.giftee ? unread.giftee : ''}</span></button>
-          <button data-go="chats" data-tab="santa" class="${tab === 'santa' ? 'on' : ''}">🎅 My Santa<span class="badge">${tab !== 'santa' && unread.santa ? unread.santa : ''}</span></button>
-        </div>
-        <div class="intro">${intro}</div>
-        <div class="msgs" id="msgs-${tab}">${items.length ? items.join('') : `<p class="empty">${!can ? '🔒' : tab === 'giftee' ? `No messages yet. Say hi to ${esc(g.name)}. They won’t know it’s you! 🤫` : 'Your Santa hasn’t said anything yet. You can message them first!'}</p>`}</div>
-        ${can ? `<div class="chips">${chips.join('')}</div>
-        <form class="composer" id="comp"><input id="msg-${tab}" maxlength="500" autocomplete="off" aria-label="Message" placeholder="${tab === 'giftee' ? `Message ${esc(g.name)} as ${esc(s.codename)}…` : 'Message your Secret Santa…'}"><button class="btn">Send</button></form>` : ''}
+        <div class="ctabs" role="tablist">${segs.map(([k, l, off]) => `<button data-go="chats" data-tab="${k}" class="${tab === k ? 'on' : ''}" ${off ? 'disabled' : ''}>${esc(l)}<span class="badge">${u[k] || ''}</span></button>`).join('')}</div>
+        <p class="hint" style="margin:0 2px 4px">${intro}</p>
+        <div class="msgs" id="msgs-${tab}">${rows.length ? rows.map((r) => `<div class="msg ${r.mine ? 'me' : ''}"><span class="w">${esc(r.who)}</span><div class="bub">${esc(r.text)}</div><span class="t">${timeLabel(r.ts)}</span></div>`).join('')
+          : `<p class="empty">${tab === 'group' ? 'No messages yet. Say hello!' : tab === 'giftee' ? `Say hi to ${esc(g.name)}. They won’t know it’s you.` : 'No messages from your Santa yet.'}</p>`}</div>
+        ${send ? `<form class="composer" id="comp"><input id="msg-${tab}" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Write a message"><button class="btn">Send</button></form>` : ''}
+        ${!drawn ? '<p class="hint" style="margin:10px 0 0">Private chats with your giftee and your Santa open after names are drawn.</p>' : ''}
       </section>`;
-    bindComposer(v, `msg-${tab}`, (text) => B.push(`threads/${st.eid}/${tid}/messages`, { from: role, text, ts: Date.now() }));
-    v.querySelector('#reveal')?.addEventListener('click', async () => {
-      if (ui.armed !== 'reveal') { ui.armed = 'reveal'; render(); return; }
-      ui.armed = null;
-      await B.set(`threads/${st.eid}/${tid}/revealed`, { name: me.name, ts: Date.now() });
-      confetti();
-    });
-    v.querySelector('#guess')?.addEventListener('change', (e) => { if (e.target.value) B.set(`threads/${st.eid}/${tid}/guess`, { name: e.target.value, ts: Date.now() }); });
+    if (send) bindComposer(v, `msg-${tab}`, send);
   }
 
   function bindComposer(v, inputId, send) {
     const inp = v.querySelector('#' + inputId); if (!inp) return;
-    v.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.q; inp.focus(); }));
-    v.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => { inp.value += b.dataset.e; inp.focus(); }));
     v.querySelector('#comp').addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = inp.value.trim().slice(0, 500); if (!text) return;
@@ -713,121 +693,49 @@ export function start(B, { playground = false } = {}) {
       try { await send(text); } catch (ex) {
         console.error(ex);
         const cur = document.getElementById(inputId);
-        if (cur) { cur.value = text; cur.placeholder = 'Didn’t send. Check your connection and try again.'; }
+        if (cur) { cur.value = text; cur.placeholder = 'Not sent. Check your connection and try again.'; }
       }
     });
   }
 
-  /* ---------- 7. Elf Lounge (anonymous group chat) ---------- */
-  function loungeView(v) {
-    const a = st.animal;
-    const cL = st.lounge.filter((m) => m.n !== a?.name).length;
-    store.set(seenKey('lounge'), cL);
-    const items = st.lounge.map((m) => {
-      const mine = a && m.n === a.name;
-      return `<div class="msg ${mine ? 'me' : ''}"><span class="w">${mine ? `You (${m.e} ${esc(m.n)})` : `${m.e} ${esc(m.n)}`}</span><div class="bub">${esc(m.text)}</div><span class="t">${timeLabel(m.ts)}</span></div>`;
-    });
+  /* ---------- me: avatar, household, event settings, log out ---------- */
+  function meView(v) {
+    const me = meM(), p = st.profiles[uid()] || {}, s = st.ev.settings, signup = st.ev.phase === 'signup';
     v.innerHTML = `
       <section class="card">
-        <div class="lounge-head"><span class="av">${a?.emoji || '🧝'}</span><div><h2 style="margin:0">Elf Lounge</h2>
-          <span class="hint" style="margin:0;display:block">${a ? `You appear as <b>${esc(a.name)}</b>. Real names are never shown here.` : 'Getting your secret animal…'}</span></div></div>
-        <div class="msgs" id="msgs-lounge" style="margin-top:14px">${items.length ? items.join('') : '<p class="empty">The lounge is quiet… Start some festive gossip! 🦌</p>'}</div>
-        <div class="chips">${['Who’s ready for Christmas? 🎄', 'Hint: my giftee will LOVE their gift 😏', 'Budget is so hard this year 😅'].map((q) => `<button type="button" class="chip" data-q="${esc(q)}">💡 ${esc(q)}</button>`).join('')}${EMOJIS.map((e) => `<button type="button" class="chip" data-e="${e}">${e}</button>`).join('')}</div>
-        ${a ? `<form class="composer" id="comp"><input id="msg-lounge" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Say something as ${esc(a.name)}…"><button class="btn">Send</button></form>` : ''}
-      </section>`;
-    if (!a && st.animalLoaded && !st.claiming) { st.claiming = true; claimAnimal(st.eid).catch(console.error); }
-    bindComposer(v, 'msg-lounge', (text) => B.push(`lounge/${st.eid}`, { n: a.name, e: a.emoji, text, ts: Date.now() }));
-  }
-
-  /* ---------- organizer ---------- */
-  function orgView(v) {
-    const ev = st.ev, s = ev.settings, all = memberList(), signup = ev.phase === 'signup';
-    const ready = all.filter((m) => m.ready).length;
-    const inviteUrl = st.invite ? `${baseUrl()}#join=${st.eid}.${st.invite.code}` : '';
-    const inviteMsg = `🎅 Ho ho ho! Join our ${s.name}!\n\nTap the link, create an account (or log in), then add your wishlist:\n${inviteUrl}`;
-    v.innerHTML = `
-      <section class="card tag">
-        <h2>Invite the family</h2>
-        ${!signup ? '<p class="hint" style="margin:0">The hat is filled, so sign-ups are closed.</p>' : playground
-          ? `<div class="notice">🎮 <b>Playground:</b> on the real site, you share an invite link here (WhatsApp button + copy). To try being someone else, use the <b>logged in as</b> switcher in the yellow bar.</div>`
-          : `<p class="hint">Share this link in the family WhatsApp group. Anyone who opens it can create an account and join, until you fill the hat.</p>
-             <p class="invite-url">${esc(inviteUrl || 'Loading…')}</p>
-             <div style="display:flex;gap:8px;flex-wrap:wrap">
-               <a class="btn green small" href="https://wa.me/?text=${encodeURIComponent(inviteMsg)}" target="_blank" rel="noopener">Share on WhatsApp</a>
-               <button class="btn ghost small" id="copy">Copy invite</button>
-             </div>`}
+        <h2>${esc(st.user.name)}</h2>
+        <p class="hint">${esc(B.email())}</p>
+        <b style="font-size:14px">Avatar</b>
+        ${avatarPicker(me.avatar)}
+        ${signup ? `<form id="hhf">${householdField(p)}<button class="btn ghost small">Save household</button></form>` : ''}
       </section>
-      <section class="card">
-        <h2>Family (${all.length})</h2>
-        <p class="hint">${ready} of ${all.length} have finished their profile and wishlist.</p>
-        ${all.map((m) => `<div class="linkbox"><span class="av">${m.avatar}</span><span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
-          <span class="st">${signup ? (m.ready ? '✅ ready' : '✏️ setting up') : (m.pulled ? '🎩 pulled' : '⏳ not pulled')}</span>
-          ${signup && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}" title="Remove">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
-        ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
-      </section>
+      ${isOrg() ? `
       <form class="card" id="sf">
-        <h2>Settings</h2>
-        <label>Event name <input id="s-name" name="name" maxlength="60" value="${esc(s.name)}"></label>
+        <h2>Event settings</h2>
+        <label>Name <input id="s-name" maxlength="60" value="${esc(s.name)}"></label>
         <div class="row2">
-          <label>Budget <input id="s-budget" name="budget" maxlength="30" value="${esc(s.budget)}"></label>
-          <label>Gift exchange date <input id="s-date" name="date" type="date" value="${esc(s.date)}"></label>
+          <label>Budget <input id="s-budget" maxlength="30" value="${esc(s.budget)}"></label>
+          <label>Gift day <input id="s-date" type="date" value="${esc(s.date)}"></label>
         </div>
-        <label>Note for everyone <textarea id="s-note" name="note" maxlength="300">${esc(s.note)}</textarea></label>
         <button class="btn green small">Save settings</button>
-      </form>
-      ${signup ? `
-      <section class="card" style="text-align:center">
-        <div class="stage" style="height:200px;pointer-events:none">${HAT}</div>
-        <h2>Fill the hat</h2>
-        <p class="hint" style="margin:0 0 14px">This closes sign-ups and secretly decides who buys for whom. Then everyone pulls their own slip. Even you won’t see the matches.</p>
-        <p class="err" id="err"></p>
-        <button class="btn full" id="fill">${ui.armed === 'fill' ? `Sure? ${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to fill the hat` : '🎩 Close sign-ups & fill the hat'}</button>
-      </section>` : progressCard()}`;
-    v.querySelector('#copy')?.addEventListener('click', async (e) => { const ok = await copyText(inviteMsg); e.target.textContent = ok ? 'Copied ✓' : 'Copy failed'; });
-    v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
-      const id = b.dataset.rm;
-      if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
-      ui.armed = null;
-      await B.set(`events/${st.eid}/members/${id}`, null);
-      toast('Removed');
-    }));
-    v.querySelector('#sf').addEventListener('submit', async (e) => {
+      </form>` : ''}
+      <button class="btn ghost full" id="logout" style="background:#fff">Log out</button>`;
+    bindAvatar(v);
+    v.querySelector('#hhf')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const d = Object.fromEntries(new FormData(e.target));
+      await B.set(`profiles/${st.eid}/${uid()}/household`, val(v, '#p-hh'));
+      toast('Household saved');
+    });
+    v.querySelector('#sf')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = val(v, '#s-name') || s.name;
       await B.update({
-        [`events/${st.eid}/settings/name`]: d.name.trim() || s.name, [`events/${st.eid}/settings/budget`]: d.budget.trim(),
-        [`events/${st.eid}/settings/date`]: d.date, [`events/${st.eid}/settings/note`]: d.note.trim(),
-        [`eventInfo/${st.eid}/name`]: d.name.trim() || s.name,
+        [`events/${st.eid}/settings/name`]: name, [`events/${st.eid}/settings/budget`]: val(v, '#s-budget'),
+        [`events/${st.eid}/settings/date`]: v.querySelector('#s-date').value, [`eventInfo/${st.eid}/name`]: name,
       });
-      toast('Settings saved ✓');
+      toast('Settings saved');
     });
-    v.querySelector('#fill')?.addEventListener('click', async (e) => {
-      const err = v.querySelector('#err');
-      if (all.length < 3) { err.textContent = 'You need at least 3 people in the hat.'; return; }
-      if (ui.armed !== 'fill') { ui.armed = 'fill'; render(); return; }
-      ui.armed = null;
-      e.currentTarget.disabled = true;
-      const a = drawNames(all.map((m) => ({ uid: m.uid, household: st.profiles[m.uid]?.household })));
-      if (!a) { err.textContent = 'No valid draw with these households. One household probably has more than half the people.'; e.currentTarget.disabled = false; return; }
-      const codes = shuffle(CODE_ADJ.flatMap((x) => CODE_NOUN.map((y) => `${x} ${y}`)));
-      const code = Object.fromEntries(all.map((m, i) => [m.uid, codes[i]]));
-      const thread = Object.fromEntries(all.map((m) => [m.uid, rid(12)])); // thread[giver] = giver↔giftee chat
-      const santaOf = Object.fromEntries(Object.entries(a).map(([gv, r]) => [r, gv]));
-      const updates = {};
-      for (const m of all) {
-        const gUid = a[m.uid], sUid = santaOf[m.uid];
-        updates[`secret/${st.eid}/${m.uid}`] = {
-          gifteeUid: gUid, gifteeName: members()[gUid].name, codename: code[m.uid],
-          gifteeThread: thread[m.uid], santaThread: thread[sUid], santaCodename: code[sUid],
-        };
-      }
-      try {
-        await B.update(updates);
-        await B.set(`events/${st.eid}/phase`, 'drawing');
-        confetti();
-        go('home');
-      } catch (ex) { console.error(ex); err.textContent = 'Couldn’t fill the hat. Check your connection and try again.'; e.currentTarget.disabled = false; }
-    });
+    v.querySelector('#logout').addEventListener('click', () => B.signOut());
   }
 
   /* ======================= playground bar ======================= */
@@ -855,12 +763,12 @@ export function start(B, { playground = false } = {}) {
 
   async function sampleFamily() {
     const fam = [
-      ['Ali', 'Tan family', '🎅', 'Navy blue', 'Shirt L, shoe 43', 'Durian, badminton, gadgets', 'Socks (I have 40 pairs)', [['Wireless earbuds', 3, 'https://shopee.com.my/'], ['Badminton grip tape', 1], ['Kopi from a nice roastery', 2]]],
-      ['Siti', 'Tan family', '🤶', 'Sage green', 'Dress M, shoe 38', 'Plants, baking, K-dramas', 'Anything glittery', [['Small succulent set', 2], ['Silicone baking mats', 2, 'https://www.lazada.com.my/'], ['Cookbook: Asian desserts', 3]]],
-      ['Mei', 'Lim family', '🧝', 'Lavender', 'Shirt S', 'Drawing, cats, bubble tea', 'Perfume', [['Watercolour pencils', 3], ['Cat-shaped mug', 1], ['Bubble tea voucher', 2]]],
-      ['Jason', 'Lim family', '🦊', 'Black', 'Shirt XL, shoe 44', 'Football, coffee, Lego', 'Ties', [['Lego Technic car', 3], ['Pour-over coffee kit', 2]]],
-      ['Grandma Rose', '', '🍪', 'Red', '', 'Gardening, family photos, puzzles', 'Anything too complicated!', [['1000-piece jigsaw puzzle', 2], ['Gardening gloves', 1], ['A framed family photo', 3]]],
-      ['Uncle Raj', '', '🐻‍❄️', 'Orange', 'Shirt L', 'Cricket, spicy snacks, karaoke', 'Diet books 😂', [['Bluetooth karaoke mic', 3], ['Spicy snack hamper', 2]]],
+      ['Ali', 'Tan family', '🎅', 'Shirt L. Loves badminton and gadgets. No more socks please!', [['Wireless earbuds', 'https://shopee.com.my/'], ['Badminton grip tape'], ['Nice coffee beans']]],
+      ['Siti', 'Tan family', '🤶', 'Into plants and baking. Not a fan of glittery things.', [['Small succulent set'], ['Silicone baking mats', 'https://www.lazada.com.my/'], ['Asian desserts cookbook']]],
+      ['Mei', 'Lim family', '🧝', 'Loves drawing, cats and bubble tea.', [['Watercolour pencils'], ['Cat-shaped mug'], ['Bubble tea voucher']]],
+      ['Jason', 'Lim family', '🦊', 'Football, coffee and Lego. Shirt XL.', [['Lego Technic car'], ['Pour-over coffee kit']]],
+      ['Grandma Rose', '', '🍪', 'Gardening and jigsaw puzzles. Keep it simple!', [['1000-piece jigsaw puzzle'], ['Gardening gloves'], ['A framed family photo']]],
+      ['Uncle Raj', '', '🐻‍❄️', 'Cricket, spicy snacks and karaoke.', [['Bluetooth karaoke mic'], ['Spicy snack hamper']]],
     ];
     const eid = rid(9), code = rid(6), now = Date.now();
     const d = new Date(); d.setDate(d.getDate() + 19);
@@ -873,25 +781,25 @@ export function start(B, { playground = false } = {}) {
     }
     const u = {
       [`events/${eid}`]: {
-        settings: { name: `Family Secret Santa ${YEAR}`, budget: 'RM 50', date, note: 'Homemade gifts get bonus points! 🍪', organizerUid: uids[0], organizerName: 'Ali' },
+        settings: { name: `Family Secret Santa ${YEAR}`, budget: 'RM 50', date, note: '', organizerUid: uids[0], organizerName: 'Ali' },
         phase: 'signup', createdAt: now,
         members: Object.fromEntries(fam.map(([name, , avatar], i) => [uids[i], { name, avatar, ready: true, pulled: false, joinedAt: now + i }])),
       },
       [`invites/${eid}`]: { code }, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
     };
-    fam.forEach(([, household, , colour, sizes, likes, dislikes, wishes], i) => {
+    fam.forEach(([, household, , hints, wishes], i) => {
       u[`userEvents/${uids[i]}/${eid}`] = now;
-      u[`profiles/${eid}/${uids[i]}`] = { household, colour, sizes, likes, dislikes };
+      u[`profiles/${eid}/${uids[i]}`] = { household, hints };
       u[`animals/${eid}/${uids[i]}`] = animals[i];
       u[`animalTaken/${eid}/${animals[i].name}`] = true;
-      wishes.forEach(([text, stars, link], k) => { u[`wishlists/${eid}/${uids[i]}/w${now}${k}`] = { text, stars, link: link || '', ts: now + k }; });
+      wishes.forEach(([text, link], k) => { u[`wishlists/${eid}/${uids[i]}/w${now}${k}`] = { text, link: link || '', ts: now + k }; });
     });
     u[`lounge/${eid}/a${now}`] = { n: animals[4].name, e: animals[4].emoji, text: 'Ho ho ho! Who’s excited? 🎄', ts: now - 600000 };
     u[`lounge/${eid}/b${now}`] = { n: animals[5].name, e: animals[5].emoji, text: 'Me!! Already know what I’m buying 😏', ts: now - 300000 };
     await B.update(u);
-    ui.nextView = 'org';
+    ui.nextView = 'home';
     B.switchTo(uids[0]);
-    toast('Sample family added · logged in as Ali 👑');
+    toast('Sample family added. You’re Ali, the organizer.');
   }
 
   render();
