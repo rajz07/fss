@@ -595,7 +595,7 @@ export function start(B, { playground = false } = {}) {
       v.innerHTML = hello + (isOrg() ? `
         <section class="card tag" style="text-align:center">
           <h2>You’re the organizer</h2>
-          <p class="hint">Invite the family, set the draw rules and draw names from Admin.</p>
+          <p class="hint">Invite the family, set the draw rules and draw names from Admin. You’re playing too, so add your own wishlist in My list.</p>
           <button class="btn small" data-go="admin">Open Admin</button>
         </section>` : `
         <section class="card tag" style="text-align:center">
@@ -748,7 +748,7 @@ export function start(B, { playground = false } = {}) {
       ${signup ? `
       <section class="card" style="text-align:center">
         <h2>Draw names</h2>
-        <p class="hint">Each person then pulls their own slip. Even you won’t see who got who.${rules.length ? ` ${rules.length} rule${rules.length === 1 ? '' : 's'} will be applied.` : ''}</p>
+        <p class="hint">You’re in the draw too: you’ll get someone to buy for and have your own Secret Santa. Everyone, including you, pulls their own slip, so even you won’t see who got who.${rules.length ? ` ${rules.length} rule${rules.length === 1 ? '' : 's'} will be applied.` : ''}</p>
         <p class="err" id="err"></p>
         <button class="btn full" id="fill" ${feasible && all.length >= 3 ? '' : 'disabled'}>${ui.armed === 'fill' ? `${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to draw` : 'Draw names'}</button>
       </section>` : ''}
