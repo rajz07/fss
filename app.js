@@ -80,9 +80,9 @@ export function start(B, { playground = false } = {}) {
   const ANIMALS = [['🦌', 'Reindeer'], ['🐧', 'Penguin'], ['🐻‍❄️', 'Polar Bear'], ['🦉', 'Snowy Owl'], ['🦊', 'Arctic Fox'], ['🐕', 'Husky'], ['🐦', 'Robin'], ['🫎', 'Moose'], ['🦭', 'Seal'], ['🐇', 'Snow Hare'], ['🐿️', 'Squirrel'], ['🐑', 'Woolly Lamb']];
   const AVATARS = ['🎅', '🤶', '🧝', '⛄', '🦌', '🐧', '🍪', '🎄', '⭐', '🐻‍❄️', '🦊', '🧸'];
 
-  function drawNames(people) { // [{uid, household}] -> {giverUid: receiverUid} | null
-    const n = people.length, norm = (s) => (s || '').trim().toLowerCase();
-    const can = (g, r) => g !== r && !(norm(people[g].household) && norm(people[g].household) === norm(people[r].household));
+  function drawNames(people, blocked = new Set()) { // [{uid}], Set('a|b') -> {giverUid: receiverUid} | null
+    const n = people.length;
+    const can = (g, r) => g !== r && !blocked.has(`${people[g].uid}|${people[r].uid}`);
     const opts = (g) => people.reduce((c, _, r) => c + (can(g, r) ? 1 : 0), 0);
     for (const noMutual of [true, false]) {
       for (let a = 0; a < 30; a++) {
@@ -109,6 +109,7 @@ export function start(B, { playground = false } = {}) {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     wish: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5h4zm0 0s1.5-5 4-5a2.5 2.5 0 0 1 0 5h-4z"/>',
     chats: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>',
+    admin: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   };
   const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
   const HAT = `<svg class="hat" viewBox="0 0 210 200" aria-hidden="true">
@@ -503,8 +504,9 @@ export function start(B, { playground = false } = {}) {
       return;
     }
     if (!me.ready) return setupView($app);
-    if (!['home', 'wish', 'chats', 'me'].includes(ui.view)) ui.view = 'home';
+    if (!['home', 'wish', 'chats', 'me', 'admin'].includes(ui.view) || (ui.view === 'admin' && !isOrg())) ui.view = 'home';
     const tabs = [['home', 'Home', ''], ['wish', 'My list', ''], ['chats', 'Chat', unreadCounts().total || '']];
+    if (isOrg()) tabs.push(['admin', 'Admin', '']);
     const s = st.ev.settings;
     $app.innerHTML = `
       <header class="topbar">
@@ -515,7 +517,7 @@ export function start(B, { playground = false } = {}) {
       <div id="view"></div>
       <nav class="tabbar" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}" aria-current="${ui.view === k ? 'page' : 'false'}">${icon(k)}<span>${l}</span><span class="badge">${b}</span></button>`).join('')}</nav>`;
     const v = $app.querySelector('#view');
-    ({ home: homeView, wish: myListView, chats: chatView, me: meView })[ui.view](v);
+    ({ home: homeView, wish: myListView, chats: chatView, me: meView, admin: adminView })[ui.view](v);
   }
 
   function subline(s) {
@@ -532,12 +534,6 @@ export function start(B, { playground = false } = {}) {
 
   /* ---------- shared bits ---------- */
   const val = (root, sel) => (root.querySelector(sel)?.value || '').trim();
-  function householdField(p) {
-    const hh = [...new Set(Object.values(st.profiles).map((x) => x.household).filter(Boolean))];
-    return `<label>Household (optional) <input id="p-hh" maxlength="30" value="${esc(p.household)}" placeholder="e.g. Tan family" list="hh"></label>
-      <datalist id="hh">${hh.map((h) => `<option value="${esc(h)}">`).join('')}</datalist>
-      <p class="hint">People with the same household won’t draw each other. Handy for couples.</p>`;
-  }
   function wishEditor(items) {
     return `<div>${items.length ? items.map((it) => `
         <div class="wish">
@@ -578,13 +574,12 @@ export function start(B, { playground = false } = {}) {
       <section class="card">
         <label>Anything else your Santa should know? (optional)
           <textarea id="p-hints" maxlength="300" placeholder="Sizes, favourite colours, things you don’t want…">${esc(p.hints)}</textarea></label>
-        ${signup ? householdField(p) : ''}
         <button class="btn full" id="done" ${items.length ? '' : 'disabled'}>${items.length ? 'Done' : 'Add at least one wish to continue'}</button>
       </section>`;
     bindWishEditor(target);
     target.querySelector('#done').addEventListener('click', async () => {
       await B.update({
-        [`profiles/${st.eid}/${uid()}`]: { hints: val(target, '#p-hints'), household: signup ? val(target, '#p-hh') : (p.household || '') },
+        [`profiles/${st.eid}/${uid()}`]: { hints: val(target, '#p-hints') },
         [`events/${st.eid}/members/${uid()}/ready`]: true,
       });
       confetti();
@@ -597,8 +592,12 @@ export function start(B, { playground = false } = {}) {
     const pulledN = all.filter((m) => m.pulled).length;
     const hello = `<p class="greet">${esc(greeting)}, ${esc(me.name.split(' ')[0])}</p>`;
     if (ev.phase === 'signup') {
-      const ready = all.filter((m) => m.ready).length;
-      v.innerHTML = hello + (isOrg() ? inviteCard() : `
+      v.innerHTML = hello + (isOrg() ? `
+        <section class="card tag" style="text-align:center">
+          <h2>You’re the organizer</h2>
+          <p class="hint">Invite the family, set the draw rules and draw names from Admin.</p>
+          <button class="btn small" data-go="admin">Open Admin</button>
+        </section>` : `
         <section class="card tag" style="text-align:center">
           <h2>You’re in</h2>
           <p class="hint" style="margin:0">${esc(ev.settings.organizerName)} will draw names once everyone has joined. Come back then to pull your slip.</p>
@@ -608,17 +607,8 @@ export function start(B, { playground = false } = {}) {
           <h2>Who’s in (${all.length})</h2>
           ${all.map((m) => `<div class="member">${mono(m.name)}
             <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
-            <span class="st">${m.ready ? '✓ Ready' : 'Setting up'}</span>
-            ${isOrg() && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
-          ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
-        </section>
-        ${isOrg() ? `
-        <section class="card" style="text-align:center">
-          <h2>Draw names</h2>
-          <p class="hint">When everyone’s in, draw names. Each person then pulls their own slip. Even you won’t see who got who.</p>
-          <p class="err" id="err"></p>
-          <button class="btn full" id="fill">${ui.armed === 'fill' ? `${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to draw` : 'Draw names'}</button>
-        </section>` : ''}`;
+            <span class="st">${m.ready ? '✓ Ready' : 'Setting up'}</span></div>`).join('')}
+        </section>`;
     } else if (!me.pulled || !s) {
       v.innerHTML = hello + `
         <section class="card" style="text-align:center">
@@ -651,15 +641,6 @@ export function start(B, { playground = false } = {}) {
         ${isOrg() ? `<p class="hint" style="text-align:center;color:rgba(255,255,255,.85)">${pulledN} of ${all.length} have pulled their slip</p>` : ''}`;
     }
 
-    v.querySelector('#copy')?.addEventListener('click', async (e) => { const ok = await copyText(inviteMessage()); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
-    v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
-      const id = b.dataset.rm;
-      if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
-      ui.armed = null;
-      await B.set(`events/${st.eid}/members/${id}`, null);
-      toast('Removed');
-    }));
-    v.querySelector('#fill')?.addEventListener('click', (e) => drawAll(e.currentTarget, v.querySelector('#err')));
     v.querySelector('#stage')?.addEventListener('click', async (e) => {
       const stg = e.currentTarget;
       if (stg.classList.contains('pulling')) return;
@@ -693,8 +674,8 @@ export function start(B, { playground = false } = {}) {
     if (ui.armed !== 'fill') { ui.armed = 'fill'; render(); return; }
     ui.armed = null;
     btn.disabled = true;
-    const a = drawNames(all.map((m) => ({ uid: m.uid, household: st.profiles[m.uid]?.household })));
-    if (!a) { err.textContent = 'Can’t draw with these households: one household has more than half the people. Edit households, then try again.'; btn.disabled = false; return; }
+    const a = drawNames(all.map((m) => ({ uid: m.uid })), blockedPairs());
+    if (!a) { err.textContent = 'No fair draw is possible with these rules. Remove a rule, then try again.'; btn.disabled = false; return; }
     const thread = Object.fromEntries(all.map((m) => [m.uid, rid(12)])); // thread[giver] = giver↔giftee chat
     const santaOf = Object.fromEntries(Object.entries(a).map(([gv, r]) => [r, gv]));
     const updates = {};
@@ -708,7 +689,112 @@ export function start(B, { playground = false } = {}) {
       await B.update(updates);
       await B.set(`events/${st.eid}/phase`, 'drawing');
       confetti();
+      go('home');
     } catch (ex) { console.error(ex); err.textContent = 'Couldn’t draw names. Check your connection and try again.'; btn.disabled = false; }
+  }
+
+  /* ---------- admin (organizer only) ---------- */
+  const RULE_TYPES = ['Spouses', 'Siblings', 'Parent & child', 'Same household', 'Other'];
+  const ruleList = () => Object.entries(st.ev.rules || {}).map(([id, r]) => ({ id, label: r.label, uids: Object.keys(r.members || {}).filter((u) => members()[u]) }))
+    .filter((r) => r.uids.length >= 2);
+  function blockedPairs() {
+    const set = new Set();
+    for (const r of ruleList()) for (const a of r.uids) for (const b of r.uids) if (a !== b) set.add(`${a}|${b}`);
+    return set;
+  }
+  const joinNames = (uids) => {
+    const n = uids.map((u) => members()[u]?.name || '?');
+    return n.length <= 2 ? n.join(' & ') : `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}`;
+  };
+
+  function adminView(v) {
+    const ev = st.ev, s = ev.settings, all = memberList(), signup = ev.phase === 'signup';
+    const ready = all.filter((m) => m.ready).length, pulledN = all.filter((m) => m.pulled).length;
+    const rules = ruleList();
+    const feasible = all.length < 3 || !!drawNames(all.map((m) => ({ uid: m.uid })), blockedPairs());
+    v.innerHTML = `
+      <p class="greet">Admin</p>
+      ${signup ? inviteCard() : ''}
+      <section class="card">
+        ${holly()}
+        <h2>Family (${all.length})</h2>
+        <p class="hint">${signup ? `${ready} of ${all.length} have finished their wishlist.` : `${pulledN} of ${all.length} have pulled their slip.`}</p>
+        ${all.map((m) => `<div class="member">${mono(m.name)}
+          <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
+          <span class="st">${signup ? (m.ready ? '✓ Ready' : 'Setting up') : (m.pulled ? '✓ Pulled' : 'Not yet')}</span>
+          ${signup && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
+        ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
+      </section>
+
+      <section class="card">
+        <h2>Draw rules</h2>
+        <p class="hint">People in the same rule will never get each other. Use it for spouses, siblings, or anyone who already swaps gifts.</p>
+        ${rules.length ? `<div class="rules">${rules.map((r) => `
+          <div class="rule">
+            <div class="rule-txt"><span class="rule-type">${esc(r.label)}</span><span class="rule-who">${esc(joinNames(r.uids))}</span></div>
+            ${signup ? `<button class="icon-btn" data-rule-rm="${esc(r.id)}" aria-label="Remove rule">✕</button>` : ''}
+          </div>`).join('')}</div>` : '<p class="empty" style="padding:10px 0 4px">No rules yet. Anyone can get anyone.</p>'}
+        ${signup ? `
+        <form class="rule-form" id="rf">
+          <label>Who are they? <select id="rule-type">${RULE_TYPES.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+          <b class="rule-pick-label">Pick 2 or more people</b>
+          <div class="pick">${all.map((m) => `<label class="pick-p"><input type="checkbox" id="rp-${esc(m.uid)}" value="${esc(m.uid)}"><span>${mono(m.name, 'sm')}${esc(m.name)}</span></label>`).join('')}</div>
+          <p class="err" id="rule-err"></p>
+          <button class="btn green full">Add rule</button>
+        </form>
+        <p class="feasible ${feasible ? 'ok' : 'bad'}">${all.length < 3 ? 'Add at least 3 people to draw names.' : feasible ? '✓ A fair draw is possible with these rules.' : 'These rules leave no possible draw. Remove one.'}</p>` : '<p class="hint" style="margin:10px 0 0">Names are drawn, so rules are locked.</p>'}
+      </section>
+
+      ${signup ? `
+      <section class="card" style="text-align:center">
+        <h2>Draw names</h2>
+        <p class="hint">Each person then pulls their own slip. Even you won’t see who got who.${rules.length ? ` ${rules.length} rule${rules.length === 1 ? '' : 's'} will be applied.` : ''}</p>
+        <p class="err" id="err"></p>
+        <button class="btn full" id="fill" ${feasible && all.length >= 3 ? '' : 'disabled'}>${ui.armed === 'fill' ? `${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to draw` : 'Draw names'}</button>
+      </section>` : ''}
+
+      <form class="card" id="sf">
+        <h2>Event settings</h2>
+        <label>Name <input id="s-name" maxlength="60" value="${esc(s.name)}"></label>
+        <div class="row2">
+          <label>Budget <input id="s-budget" maxlength="30" value="${esc(s.budget)}"></label>
+          <label>Gift day <input id="s-date" type="date" value="${esc(s.date)}"></label>
+        </div>
+        <button class="btn green small">Save settings</button>
+      </form>`;
+
+    v.querySelector('#copy')?.addEventListener('click', async (e) => { const ok = await copyText(inviteMessage()); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
+    v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.rm;
+      if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
+      ui.armed = null;
+      await B.set(`events/${st.eid}/members/${id}`, null);
+      toast('Removed');
+    }));
+    v.querySelector('#rf')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const picked = [...v.querySelectorAll('.pick input:checked')].map((x) => x.value);
+      const err = v.querySelector('#rule-err');
+      if (picked.length < 2) { err.textContent = 'Pick at least 2 people.'; return; }
+      const label = v.querySelector('#rule-type').value;
+      await B.push(`events/${st.eid}/rules`, { label, members: Object.fromEntries(picked.map((u) => [u, true])), ts: Date.now() });
+      v.querySelectorAll('.pick input').forEach((x) => { x.checked = false; });
+      toast(`Rule added: ${joinNames(picked)}`);
+    });
+    v.querySelectorAll('[data-rule-rm]').forEach((b) => b.addEventListener('click', async () => {
+      await B.set(`events/${st.eid}/rules/${b.dataset.ruleRm}`, null);
+      toast('Rule removed');
+    }));
+    v.querySelector('#fill')?.addEventListener('click', (e) => drawAll(e.currentTarget, v.querySelector('#err')));
+    v.querySelector('#sf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = val(v, '#s-name') || s.name;
+      await B.update({
+        [`events/${st.eid}/settings/name`]: name, [`events/${st.eid}/settings/budget`]: val(v, '#s-budget'),
+        [`events/${st.eid}/settings/date`]: v.querySelector('#s-date').value, [`eventInfo/${st.eid}/name`]: name,
+      });
+      toast('Settings saved');
+    });
   }
 
   /* ---------- my list ---------- */
@@ -807,39 +893,14 @@ export function start(B, { playground = false } = {}) {
     });
   }
 
-  /* ---------- me: avatar, household, event settings, log out ---------- */
+  /* ---------- me: account ---------- */
   function meView(v) {
-    const me = meM(), p = st.profiles[uid()] || {}, s = st.ev.settings, signup = st.ev.phase === 'signup';
     v.innerHTML = `
       <section class="card">
         <div class="me-head">${mono(st.user.name, 'lg')}<div><h2 style="margin:0">${esc(st.user.name)}</h2><p class="hint" style="margin:0">${esc(B.email())}</p></div></div>
-        ${signup ? `<form id="hhf">${householdField(p)}<button class="btn ghost small">Save household</button></form>` : ''}
+        ${st.animal ? `<p class="hint" style="margin:0">In the group chat you’re <b>${esc(st.animal.name)}</b>. Keep it secret.</p>` : ''}
       </section>
-      ${isOrg() ? `
-      <form class="card" id="sf">
-        <h2>Event settings</h2>
-        <label>Name <input id="s-name" maxlength="60" value="${esc(s.name)}"></label>
-        <div class="row2">
-          <label>Budget <input id="s-budget" maxlength="30" value="${esc(s.budget)}"></label>
-          <label>Gift day <input id="s-date" type="date" value="${esc(s.date)}"></label>
-        </div>
-        <button class="btn green small">Save settings</button>
-      </form>` : ''}
       <button class="btn ghost full" id="logout" style="background:#fff">Log out</button>`;
-    v.querySelector('#hhf')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      await B.set(`profiles/${st.eid}/${uid()}/household`, val(v, '#p-hh'));
-      toast('Household saved');
-    });
-    v.querySelector('#sf')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = val(v, '#s-name') || s.name;
-      await B.update({
-        [`events/${st.eid}/settings/name`]: name, [`events/${st.eid}/settings/budget`]: val(v, '#s-budget'),
-        [`events/${st.eid}/settings/date`]: v.querySelector('#s-date').value, [`eventInfo/${st.eid}/name`]: name,
-      });
-      toast('Settings saved');
-    });
     v.querySelector('#logout').addEventListener('click', () => B.signOut());
   }
 
@@ -892,9 +953,13 @@ export function start(B, { playground = false } = {}) {
       },
       [`invites/${eid}`]: { code }, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
     };
+    u[`events/${eid}`].rules = {
+      r1: { label: 'Spouses', members: { [uids[0]]: true, [uids[1]]: true }, ts: now },
+      r2: { label: 'Siblings', members: { [uids[2]]: true, [uids[3]]: true }, ts: now },
+    };
     fam.forEach(([, household, , hints, wishes], i) => {
       u[`userEvents/${uids[i]}/${eid}`] = now;
-      u[`profiles/${eid}/${uids[i]}`] = { household, hints };
+      u[`profiles/${eid}/${uids[i]}`] = { hints };
       u[`animals/${eid}/${uids[i]}`] = animals[i];
       u[`animalTaken/${eid}/${animals[i].name}`] = true;
       wishes.forEach(([text, link], k) => { u[`wishlists/${eid}/${uids[i]}/w${now}${k}`] = { text, link: link || '', ts: now + k }; });
@@ -902,7 +967,7 @@ export function start(B, { playground = false } = {}) {
     u[`lounge/${eid}/a${now}`] = { n: animals[4].name, e: animals[4].emoji, text: 'Ho ho ho! Who’s excited? 🎄', ts: now - 600000 };
     u[`lounge/${eid}/b${now}`] = { n: animals[5].name, e: animals[5].emoji, text: 'Me!! Already know what I’m buying 😏', ts: now - 300000 };
     await B.update(u);
-    ui.nextView = 'home';
+    ui.nextView = 'admin';
     B.switchTo(uids[0]);
     toast('Sample family added. You’re Ali, the organizer.');
   }
