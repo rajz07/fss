@@ -124,6 +124,33 @@ export function start(B, { playground = false } = {}) {
     <ellipse cx="105" cy="174" rx="58" ry="7" fill="#140d0f"/>
   </svg>`;
 
+  const SLEIGH = `<svg class="flight" viewBox="0 0 290 64" aria-hidden="true">
+    <defs>
+      <symbol id="rd" viewBox="0 0 56 40">
+        <ellipse cx="22" cy="24" rx="13" ry="6"/>
+        <path d="M31 21 38 12 42 14 35 25z"/>
+        <ellipse cx="43" cy="12" rx="5" ry="3.2"/>
+        <path d="M41 10 38 3M39.5 6 35.5 5M43 9 45 2M44 5.5 48 4M9 22 5 19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        <path class="legs-f" d="M31 28 41 31M29 29 37 35" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="legs-b" d="M13 28 3 30M15 29 6 35" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="sl" viewBox="0 0 70 44">
+        <circle cx="16" cy="18" r="9"/>
+        <rect x="24" y="14" width="14" height="14" rx="5"/>
+        <circle cx="31" cy="9.5" r="4.5"/>
+        <path d="M26 8.5Q27 -1 37 6l-2 2z"/>
+        <path d="M6 24h48q6 0 6-6l4-4v10q0 10-12 10H14q-8 0-8-10z"/>
+        <path d="M4 40h54q8 0 8-6M18 34v6M48 34v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+    <g class="trail"><circle cx="30" cy="40" r="1.8"/><circle cx="20" cy="45" r="1.3"/><circle cx="12" cy="38" r="1"/><circle cx="4" cy="47" r="1.4"/></g>
+    <path d="M104 31 258 32" stroke="currentColor" stroke-width=".8" opacity=".6"/>
+    <use href="#sl" x="40" y="14" width="70" height="44"/>
+    <use class="deer d1" href="#rd" x="118" y="10" width="54" height="38"/>
+    <use class="deer d2" href="#rd" x="170" y="10" width="54" height="38"/>
+    <use class="deer d3" href="#rd" x="222" y="10" width="54" height="38"/>
+  </svg>`;
+
   /* ======================= state ======================= */
   const blank = () => ({
     user: null, mode: 'loading', eid: null, eids: [], ev: null, info: null, invite: null, secret: null, animal: null,
@@ -549,6 +576,7 @@ export function start(B, { playground = false } = {}) {
       const items = wl(s.gifteeUid), res = st.reserved;
       v.innerHTML = `
         <section class="card match tag">
+          <div class="sky" aria-hidden="true"><span class="moon"></span>${SLEIGH}</div>
           <p class="to">You’re buying for</p>
           <div class="who">${esc(g.name)}</div>
           

@@ -303,3 +303,51 @@ footer { color: rgba(255,255,255,.45); }
 #pg { background: var(--gold); }
 
 .card.tag { padding-top: 50px; }
+
+/* ===== Santa's sleigh crossing the night sky on your match tag ===== */
+.card.match.tag { padding-top: 0; overflow: hidden; }
+.match .sky {
+  position: relative; height: 132px; margin: 0 -20px 20px; overflow: hidden;
+  background:
+    radial-gradient(1.2px 1.2px at 12% 30%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 62%, #fff6 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 46% 22%, #fff9 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 70%, #fff5 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 78% 36%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 58%, #fff6 50%, transparent 51%),
+    radial-gradient(1px 1px at 36% 84%, #fff4 50%, transparent 51%),
+    linear-gradient(180deg, #2a0610 0%, #4a0c1c 70%, #5e1426 100%);
+}
+.match .sky::after { /* soft horizon into the paper */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26px;
+  background: linear-gradient(180deg, transparent, rgba(255,253,250,.08));
+}
+.match .moon {
+  position: absolute; top: 22px; right: 26px; width: 28px; height: 28px; border-radius: 50%;
+  box-shadow: inset -7px 3px 0 0 var(--gold); transform: rotate(-20deg); opacity: .9;
+}
+.match.tag::before { z-index: 3; top: 16px; background: var(--paper); box-shadow: inset 0 2px 3px rgba(0,0,0,.35), 0 0 0 3px rgba(217,180,90,.7); }
+.flight {
+  position: absolute; width: 250px; height: auto; color: var(--gold); fill: currentColor;
+  left: -270px; top: 64px;
+  filter: drop-shadow(0 0 6px rgba(217,180,90,.35));
+  animation: fly 8s cubic-bezier(.45,.05,.55,.95) infinite;
+}
+@keyframes fly {
+  0%   { left: -270px; top: 78px; transform: rotate(-6deg); }
+  45%  { top: 40px; transform: rotate(-2deg); }
+  70%  { top: 46px; transform: rotate(1deg); }
+  100% { left: 105%; top: 22px; transform: rotate(-4deg); }
+}
+.flight .deer { animation: gallop .6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.flight .d2 { animation-delay: -.2s; }
+.flight .d3 { animation-delay: -.4s; }
+@keyframes gallop { from { transform: translateY(1.5px) rotate(2deg); } to { transform: translateY(-2px) rotate(-3deg); } }
+.flight .trail circle { animation: twinkle 1.2s ease-in-out infinite alternate; }
+.flight .trail circle:nth-child(2) { animation-delay: -.3s; }
+.flight .trail circle:nth-child(3) { animation-delay: -.6s; }
+.flight .trail circle:nth-child(4) { animation-delay: -.9s; }
+@keyframes twinkle { from { opacity: .2; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .flight { left: 50%; top: 46px; margin-left: -125px; }
+}
