@@ -37,11 +37,11 @@ export function start(B, { playground = false } = {}) {
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
   }
   function confetti() {
-    const cs = ['#c0392b', '#f4c542', '#1e6b45', '#ffffff', '#e67e22'];
-    for (let i = 0; i < 90; i++) {
+    const cs = ['#d9b45a', '#f3e2b3', '#ffffff', '#b8923a'];
+    for (let i = 0; i < 46; i++) {
       const c = document.createElement('div');
       c.className = 'confetti';
-      c.style.cssText = `left:${Math.random() * 100}vw;background:${cs[i % 5]};animation-delay:${Math.random() * .6}s;animation-duration:${2.2 + Math.random() * 1.6}s;border-radius:${Math.random() > .5 ? '50%' : '2px'}`;
+      c.style.cssText = `left:${Math.random() * 100}vw;background:${cs[i % 4]};animation-delay:${Math.random() * .6}s;animation-duration:${2.2 + Math.random() * 1.6}s;border-radius:${Math.random() > .5 ? '50%' : '2px'}`;
       document.body.appendChild(c); setTimeout(() => c.remove(), 4500);
     }
   }
@@ -64,6 +64,16 @@ export function start(B, { playground = false } = {}) {
     'auth/operation-not-allowed': 'Email/password sign-in isn’t turned on in Firebase yet (see README).',
     'auth/missing-email': 'Type your email first.',
   })[e?.code] || 'Something went wrong. Please try again.';
+
+  /* monogram avatar: initials on a colour picked from the name */
+  const MONO = ['#7a1f33', '#1f4d3a', '#8a6420', '#2d3f6b', '#6b3a5c', '#3d5a4a', '#9a4a2a', '#4a4a6a'];
+  function mono(name, cls = '') {
+    const n = String(name || '?').trim();
+    const parts = n.split(/\s+/).filter(Boolean);
+    const ini = (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : n.slice(0, 2)).toUpperCase();
+    let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return `<span class="av ${cls}" style="background:${MONO[h % MONO.length]}" aria-hidden="true">${esc(ini)}</span>`;
+  }
 
   /* ======================= names & draw ======================= */
   const ANIMAL_ADJ = ['Frosty', 'Jolly', 'Merry', 'Snowy', 'Tinsel', 'Fluffy', 'Jingly', 'Sleepy', 'Bouncy', 'Sparkle', 'Cocoa', 'Velvet'];
@@ -245,7 +255,7 @@ export function start(B, { playground = false } = {}) {
 
     renderBar();
     if (st.mode === 'auth') authView();
-    else if (st.mode === 'loading' || (st.mode === 'event' && !st.ev)) $app.innerHTML = '<p class="loading">🎄 Loading…</p>';
+    else if (st.mode === 'loading' || (st.mode === 'event' && !st.ev)) $app.innerHTML = '<p class="loading">Loading…</p>';
     else if (st.mode === 'join') joinView();
     else if (st.mode === 'noevent') noEventView();
     else eventView();
@@ -275,7 +285,7 @@ export function start(B, { playground = false } = {}) {
     const t = ui.authTab;
     const joining = session.get('ss-join');
     $app.innerHTML = `
-      <header class="hero"><div class="big">🎅</div><h1>Family Secret Santa</h1>
+      <header class="hero"><h1>Family Secret Santa</h1>
         <p>${joining ? 'You’ve been invited! Log in or create an account to join.' : 'Log in to see your wishlist, pull your slip and chat in secret.'}</p></header>
       <section class="card tag">
         ${t === 'reset' ? '' : `<div class="seg" role="tablist">
@@ -288,12 +298,12 @@ export function start(B, { playground = false } = {}) {
           <label>Email <input id="a-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></label>
           ${t === 'reset' ? '' : `<label>Password <input id="a-pw" name="pw" type="password" autocomplete="${t === 'signup' ? 'new-password' : 'current-password'}" placeholder="${t === 'signup' ? 'At least 6 characters' : ''}"></label>`}
           <p class="err" id="err"></p>
-          <button class="btn full ${t === 'signup' ? 'green' : ''}" id="a-go">${t === 'login' ? 'Log in' : t === 'signup' ? 'Create my account 🎄' : 'Send reset link'}</button>
+          <button class="btn full ${t === 'signup' ? 'green' : ''}" id="a-go">${t === 'login' ? 'Log in' : t === 'signup' ? 'Create account' : 'Send reset link'}</button>
           <p style="text-align:center;margin:14px 0 0">
             ${t === 'login' ? '<button type="button" class="link-btn" data-at="reset">Forgot your password?</button>' : ''}
             ${t === 'reset' ? '<button type="button" class="link-btn" data-at="login">← Back to log in</button>' : ''}
           </p>
-          ${playground && t !== 'reset' ? '<p class="hint" style="text-align:center;margin:12px 0 0">🎮 Playground: tap ✨ Sample family in the yellow bar to skip ahead.</p>' : ''}
+          ${playground && t !== 'reset' ? '<p class="hint" style="text-align:center;margin:12px 0 0">Playground: tap Sample family in the yellow bar to skip ahead.</p>' : ''}
         </form>
       </section>`;
     $app.querySelectorAll('[data-at]').forEach((b) => b.addEventListener('click', () => { ui.authTab = b.dataset.at; render(); }));
@@ -310,7 +320,7 @@ export function start(B, { playground = false } = {}) {
       try {
         if (t === 'login') await B.signIn(email, d.pw);
         else if (t === 'signup') await B.signUp(d.name.trim().slice(0, 30), email, d.pw);
-        else { await B.resetPassword(email); toast(playground ? 'In the real app, a reset email would be sent 📧' : 'Check your email for the reset link 📧'); ui.authTab = 'login'; render(); }
+        else { await B.resetPassword(email); toast(playground ? 'In the real app, a reset email would be sent.' : 'Check your email for the reset link.'); ui.authTab = 'login'; render(); }
       } catch (ex) { err.textContent = authError(ex); btn.disabled = false; }
     });
   }
@@ -319,14 +329,14 @@ export function start(B, { playground = false } = {}) {
   function joinView() {
     const j = st.join;
     $app.innerHTML = `
-      <header class="hero"><div class="big">🎟️</div><h1>${j.info ? esc(j.info.name) : 'You’re invited!'}</h1>
+      <header class="hero"><h1>${j.info ? esc(j.info.name) : 'You’re invited!'}</h1>
         ${j.info ? `<p>${esc(j.info.organizerName)} invited you to the family Secret Santa.</p>` : ''}</header>
       <section class="card tag" style="text-align:center">
         ${j.error ? `<p class="err">${esc(j.error)}</p><button class="btn ghost small" id="j-cancel">Continue without joining</button>`
           : !j.info ? '<p class="loading" style="color:var(--muted);padding:20px 0">Checking your invite…</p>'
           : `<p style="margin-top:0">You’ll join as <b>${esc(st.user.name)}</b>.</p>
              <p class="err" id="err"></p>
-             <button class="btn full green" id="j-go">Join the Secret Santa 🎄</button>
+             <button class="btn full green" id="j-go">Join</button>
              <p style="margin:12px 0 0"><button class="link-btn" id="j-cancel">Not now</button></p>`}
       </section>`;
     $app.querySelector('#j-cancel')?.addEventListener('click', () => { session.del('ss-join'); route(); });
@@ -351,10 +361,9 @@ export function start(B, { playground = false } = {}) {
   function noEventView() {
     const d = new Date(); d.setDate(d.getDate() + 19);
     $app.innerHTML = `
-      <header class="hero"><div class="big">🎅</div><h1>Hi ${esc(st.user.name)}!</h1>
+      <header class="hero"><h1>Hi ${esc(st.user.name)}</h1>
         <p>You’re not in a Secret Santa yet.</p></header>
       <section class="card" style="text-align:center">
-        <div style="font-size:40px">📩</div>
         <p style="margin:6px 0 0"><b>Joining your family’s?</b> Open the invite link your organizer shared (for example in the family WhatsApp group).</p>
       </section>
       <form class="card" id="cf">
@@ -366,7 +375,7 @@ export function start(B, { playground = false } = {}) {
           <label>Gift exchange date <input id="c-date" name="date" type="date"></label>
         </div>
         <p class="err" id="err"></p>
-        <button class="btn full">Create Secret Santa 🎩</button>
+        <button class="btn full">Create Secret Santa</button>
       </form>`;
     const f = $app.querySelector('#cf');
     f.addEventListener('submit', async (e) => {
@@ -420,7 +429,7 @@ export function start(B, { playground = false } = {}) {
     $app.innerHTML = `
       <header class="topbar">
         <div class="tb-title"><span class="tb-event">${esc(s.name)}</span><span class="tb-sub">${esc(subline(s))}</span></div>
-        <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile and settings">${me.avatar}</button>
+        <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile and settings">${mono(me.name, 'sm')}</button>
       </header>
       <div id="view"></div>
       <nav class="tabbar" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}" aria-current="${ui.view === k ? 'page' : 'false'}">${icon(k)}<span>${l}</span><span class="badge">${b}</span></button>`).join('')}</nav>`;
@@ -435,19 +444,13 @@ export function start(B, { playground = false } = {}) {
       const [y, m, d] = s.date.split('-').map(Number);
       const t = new Date(); t.setHours(0, 0, 0, 0);
       const days = Math.round((new Date(y, m - 1, d) - t) / 86400000);
-      parts.push(days > 1 ? `${days} days to gift day` : days === 1 ? 'gift day is tomorrow' : days === 0 ? 'gift day is today 🎉' : 'gift day has passed');
+      parts.push(days > 1 ? `${days} days to gift day` : days === 1 ? 'gift day is tomorrow' : days === 0 ? 'gift day is today' : 'gift day has passed');
     }
     return parts.length ? parts.join(', ') : 'Secret Santa';
   }
 
   /* ---------- shared bits ---------- */
   const val = (root, sel) => (root.querySelector(sel)?.value || '').trim();
-  function avatarPicker(current) {
-    return `<div class="avatar-pick">${AVATARS.map((a, i) => `<label><input type="radio" id="av-${i}" name="avatar" value="${a}" ${a === current ? 'checked' : ''}><span>${a}</span></label>`).join('')}</div>`;
-  }
-  function bindAvatar(root) {
-    root.querySelectorAll('input[name=avatar]').forEach((r) => r.addEventListener('change', () => B.set(`events/${st.eid}/members/${uid()}/avatar`, r.value)));
-  }
   function householdField(p) {
     const hh = [...new Set(Object.values(st.profiles).map((x) => x.household).filter(Boolean))];
     return `<label>Household (optional) <input id="p-hh" maxlength="30" value="${esc(p.household)}" placeholder="e.g. Tan family" list="hh"></label>
@@ -489,8 +492,7 @@ export function start(B, { playground = false } = {}) {
   function setupView(target) {
     const me = meM(), p = st.profiles[uid()] || {}, items = wl(uid()), signup = st.ev.phase === 'signup';
     target.innerHTML = `
-      <header class="hero"><h1>Hi ${esc(me.name)}!</h1><p>Add a few gift ideas so your Secret Santa knows what to get you.</p></header>
-      <section class="card"><h2>Pick your avatar</h2>${avatarPicker(me.avatar)}</section>
+      <header class="hero"><h1>Hi ${esc(me.name)}</h1><p>Add a few gift ideas so your Secret Santa knows what to get you.</p></header>
       <section class="card"><h2>Your wishlist</h2>${wishEditor(items)}</section>
       <section class="card">
         <label>Anything else your Santa should know? (optional)
@@ -498,7 +500,6 @@ export function start(B, { playground = false } = {}) {
         ${signup ? householdField(p) : ''}
         <button class="btn full" id="done" ${items.length ? '' : 'disabled'}>${items.length ? 'Done' : 'Add at least one wish to continue'}</button>
       </section>`;
-    bindAvatar(target);
     bindWishEditor(target);
     target.querySelector('#done').addEventListener('click', async () => {
       await B.update({
@@ -517,12 +518,12 @@ export function start(B, { playground = false } = {}) {
       const ready = all.filter((m) => m.ready).length;
       v.innerHTML = (isOrg() ? inviteCard() : `
         <section class="card tag" style="text-align:center">
-          <h2>You’re in! 🎉</h2>
+          <h2>You’re in</h2>
           <p class="hint" style="margin:0">${esc(ev.settings.organizerName)} will draw names once everyone has joined. Come back then to pull your slip.</p>
         </section>`) + `
         <section class="card">
           <h2>Who’s in (${all.length})</h2>
-          ${all.map((m) => `<div class="member"><span class="av">${m.avatar}</span>
+          ${all.map((m) => `<div class="member">${mono(m.name)}
             <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
             <span class="st">${m.ready ? '✓ Ready' : 'Setting up'}</span>
             ${isOrg() && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
@@ -550,7 +551,7 @@ export function start(B, { playground = false } = {}) {
         <section class="card match tag">
           <p class="to">You’re buying for</p>
           <div class="who">${esc(g.name)}</div>
-          <div class="av lg" style="margin:16px auto 4px">${g.avatar}</div>
+          
           ${gp.hints ? `<blockquote>${esc(gp.hints)}</blockquote>` : ''}
         </section>
         <section class="card">
@@ -586,7 +587,7 @@ export function start(B, { playground = false } = {}) {
   }
 
   const inviteUrl = () => (st.invite ? `${baseUrl()}#join=${st.eid}.${st.invite.code}` : '');
-  const inviteMessage = () => `🎅 Join our ${st.ev.settings.name}!\n\nOpen this link, make an account and add your wishlist:\n${inviteUrl()}`;
+  const inviteMessage = () => `Join our ${st.ev.settings.name}!\n\nOpen this link, make an account and add your wishlist:\n${inviteUrl()}`;
   function inviteCard() {
     return `<section class="card tag">
       <h2>Invite your family</h2>
@@ -657,16 +658,16 @@ export function start(B, { playground = false } = {}) {
 
     let rows = [], intro = '', send;
     if (tab === 'group') {
-      rows = st.lounge.map((m) => ({ mine: a && m.n === a.name, who: `${m.e} ${m.n}`, text: m.text, ts: m.ts }));
-      intro = a ? `Everyone here shows up as a secret animal. You’re <b>${a.emoji} ${esc(a.name)}</b>.` : 'Getting your secret animal…';
+      rows = st.lounge.map((m) => ({ mine: a && m.n === a.name, who: m.n, text: m.text, ts: m.ts }));
+      intro = a ? `Everyone here goes by a secret animal name. You’re <b>${esc(a.name)}</b>.` : 'Getting your secret name…';
       if (a) send = (text) => B.push(`lounge/${st.eid}`, { n: a.name, e: a.emoji, text, ts: Date.now() });
       else if (st.animalLoaded && !st.claiming) { st.claiming = true; claimAnimal(st.eid).catch(console.error); }
     } else if (tab === 'giftee') {
       rows = msgsOf(st.threads.giftee).map((m) => ({ mine: m.from === 'santa', who: m.from === 'santa' ? 'You' : g.name, text: m.text, ts: m.ts }));
-      intro = `${esc(g.name)} sees your messages as coming from “🎅 Secret Santa”.`;
+      intro = `${esc(g.name)} sees your messages as coming from “Secret Santa”.`;
       send = (text) => B.push(`threads/${st.eid}/${s.gifteeThread}/messages`, { from: 'santa', text, ts: Date.now() });
     } else {
-      rows = msgsOf(st.threads.santa).map((m) => ({ mine: m.from === 'giftee', who: m.from === 'giftee' ? 'You' : '🎅 Secret Santa', text: m.text, ts: m.ts }));
+      rows = msgsOf(st.threads.santa).map((m) => ({ mine: m.from === 'giftee', who: m.from === 'giftee' ? 'You' : 'Secret Santa', text: m.text, ts: m.ts }));
       intro = 'Your Secret Santa can ask you questions here. You won’t see who they are.';
       send = (text) => B.push(`threads/${st.eid}/${s.santaThread}/messages`, { from: 'giftee', text, ts: Date.now() });
     }
@@ -675,12 +676,34 @@ export function start(B, { playground = false } = {}) {
       <section class="card">
         <div class="ctabs" role="tablist">${segs.map(([k, l, off]) => `<button data-go="chats" data-tab="${k}" class="${tab === k ? 'on' : ''}" ${off ? 'disabled' : ''}>${esc(l)}<span class="badge">${u[k] || ''}</span></button>`).join('')}</div>
         <p class="hint" style="margin:0 2px 4px">${intro}</p>
-        <div class="msgs" id="msgs-${tab}">${rows.length ? rows.map((r) => `<div class="msg ${r.mine ? 'me' : ''}"><span class="w">${esc(r.who)}</span><div class="bub">${esc(r.text)}</div><span class="t">${timeLabel(r.ts)}</span></div>`).join('')
+        <div class="msgs" id="msgs-${tab}">${rows.length ? threadHtml(rows)
           : `<p class="empty">${tab === 'group' ? 'No messages yet. Say hello!' : tab === 'giftee' ? `Say hi to ${esc(g.name)}. They won’t know it’s you.` : 'No messages from your Santa yet.'}</p>`}</div>
         ${send ? `<form class="composer" id="comp"><input id="msg-${tab}" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Write a message"><button class="btn">Send</button></form>` : ''}
         ${!drawn ? '<p class="hint" style="margin:10px 0 0">Private chats with your giftee and your Santa open after names are drawn.</p>' : ''}
       </section>`;
     if (send) bindComposer(v, `msg-${tab}`, send);
+  }
+
+  function dayLabel(ts) {
+    const d = new Date(ts), t = new Date(); t.setHours(0, 0, 0, 0);
+    const diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  function threadHtml(rows) {
+    let out = '', lastDay = '', prev = null;
+    rows.forEach((r, i) => {
+      const day = dayLabel(r.ts);
+      if (day !== lastDay) { out += `<div class="day">${esc(day)}</div>`; lastDay = day; prev = null; }
+      const next = rows[i + 1];
+      const first = !prev || prev.who !== r.who || r.ts - prev.ts > 5 * 60000;
+      const last = !next || next.who !== r.who || next.ts - r.ts > 5 * 60000 || dayLabel(next.ts) !== day;
+      out += `<div class="msg ${r.mine ? 'me' : ''} ${first ? 'first' : ''} ${last ? 'last' : ''}">
+        ${first && !r.mine ? `<span class="w">${esc(r.who)}</span>` : ''}
+        <div class="bub">${esc(r.text)}</div>
+        ${last ? `<span class="t">${new Date(r.ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>` : ''}</div>`;
+      prev = r;
+    });
+    return out;
   }
 
   function bindComposer(v, inputId, send) {
@@ -703,10 +726,7 @@ export function start(B, { playground = false } = {}) {
     const me = meM(), p = st.profiles[uid()] || {}, s = st.ev.settings, signup = st.ev.phase === 'signup';
     v.innerHTML = `
       <section class="card">
-        <h2>${esc(st.user.name)}</h2>
-        <p class="hint">${esc(B.email())}</p>
-        <b style="font-size:14px">Avatar</b>
-        ${avatarPicker(me.avatar)}
+        <div class="me-head">${mono(st.user.name, 'lg')}<div><h2 style="margin:0">${esc(st.user.name)}</h2><p class="hint" style="margin:0">${esc(B.email())}</p></div></div>
         ${signup ? `<form id="hhf">${householdField(p)}<button class="btn ghost small">Save household</button></form>` : ''}
       </section>
       ${isOrg() ? `
@@ -720,7 +740,6 @@ export function start(B, { playground = false } = {}) {
         <button class="btn green small">Save settings</button>
       </form>` : ''}
       <button class="btn ghost full" id="logout" style="background:#fff">Log out</button>`;
-    bindAvatar(v);
     v.querySelector('#hhf')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       await B.set(`profiles/${st.eid}/${uid()}/household`, val(v, '#p-hh'));
@@ -810,5 +829,5 @@ export function showFatal(e) {
   const msg = e?.code === 'auth/invalid-api-key' || /api-key/i.test(e?.message || '')
     ? 'The Firebase config in config.js looks wrong. Copy it again from the Firebase console.'
     : 'Couldn’t connect to the Secret Santa database. Check your internet and refresh.';
-  app.innerHTML = `<section class="card" style="text-align:center"><div style="font-size:48px">🥶</div><h2>Brr, something froze</h2><p>${msg}</p></section>`;
+  app.innerHTML = `<section class="card" style="text-align:center"><h2>Can’t connect</h2><p>${msg}</p></section>`;
 }
