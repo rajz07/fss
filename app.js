@@ -151,6 +151,58 @@ export function start(B, { playground = false } = {}) {
     <use class="deer d3" href="#rd" x="222" y="10" width="54" height="38"/>
   </svg>`;
 
+  /* ======================= festive decorations ======================= */
+  const R = (a, b) => a + Math.random() * (b - a);
+  const GREETINGS = ['Merry and bright', 'Ho ho ho', 'Season’s greetings', 'Jingle all the way', 'Warm wishes', 'Fa la la la la', 'Let it snow', 'Joy to you'];
+  const greeting = pick(GREETINGS);
+  const SNOW_WORDS = /ho\s*ho\s*ho|merry\s*christmas|let\s*it\s*snow|jingle/i;
+
+  // a string of fairy lights
+  const lights = (n = 18) => `<div class="lights" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
+    `<i class="b${i % 4}" style="--d:${R(0, 2.4).toFixed(2)}s;--t:${R(1.4, 2.6).toFixed(2)}s"></i>`).join('')}</div>`;
+
+  // hanging baubles, placed at random each time the page opens
+  const baubleSet = Array.from({ length: 4 }, (_, i) => ({ x: 8 + i * 24 + R(-5, 5), len: R(18, 62), size: R(18, 28), c: i % 4, dur: R(3, 5.5), dl: R(-4, 0) }));
+  const baubles = () => `<div class="baubles" aria-hidden="true">${baubleSet.map((b) =>
+    `<span class="bauble c${b.c}" style="left:${b.x}%;--len:${b.len}px;--size:${b.size}px;--dur:${b.dur}s;animation-delay:${b.dl}s"></span>`).join('')}</div>`;
+
+  const HOLLY = `<svg class="holly" viewBox="0 0 64 44" aria-hidden="true">
+    <path d="M30 24C24 14 14 13 4 16c4 2 5 5 3 8 4-1 7 1 7 5 3-3 7-3 9 0 1-3 4-5 7-5z" fill="#1f4d3a"/>
+    <path d="M34 24c6-10 16-11 26-8-4 2-5 5-3 8-4-1-7 1-7 5-3-3-7-3-9 0-1-3-4-5-7-5z" fill="#2b6249"/>
+    <path d="M30 24C22 19 14 18 7 19M34 24c8-5 16-6 23-5" stroke="#153728" stroke-width="1" fill="none"/>
+    <circle cx="29" cy="27" r="4.2" fill="#a3182f"/><circle cx="36" cy="28" r="4.2" fill="#b81d36"/><circle cx="32.5" cy="21.5" r="4.2" fill="#c42a42"/>
+    <circle cx="31.3" cy="20.2" r="1.2" fill="#fff" opacity=".55"/><circle cx="34.8" cy="26.7" r="1.2" fill="#fff" opacity=".55"/>
+  </svg>`;
+  const hollySide = Math.random() < 0.5 ? 'left' : 'right';
+  const holly = () => `<span class="holly-wrap ${hollySide}">${HOLLY}</span>`;
+
+  const sparkles = (n = 7) => Array.from({ length: n }, () =>
+    `<span class="spark" style="left:${R(8, 88)}%;top:${R(6, 70)}%;--d:${R(0, 2).toFixed(2)}s;--s:${R(.6, 1.2).toFixed(2)}"></span>`).join('');
+
+  function snowBurst() {
+    const layer = document.createElement('div');
+    layer.className = 'burst'; layer.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 70; i++) {
+      const f = document.createElement('span');
+      const sz = R(3, 8);
+      f.style.cssText = `left:${R(0, 100)}vw;width:${sz}px;height:${sz}px;animation-duration:${R(2.5, 5)}s;animation-delay:${R(0, 1.5)}s;opacity:${R(.5, 1)}`;
+      layer.appendChild(f);
+    }
+    document.body.appendChild(layer);
+    setTimeout(() => layer.remove(), 7000);
+  }
+  // tap the moon (or the sky) for a shooting star; tap Santa for a ho ho ho
+  document.addEventListener('click', (e) => {
+    const sky = e.target.closest('.sky, .hero-sky');
+    if (!sky) return;
+    const star = document.createElement('span');
+    star.className = 'shoot';
+    star.style.cssText = `top:${R(8, 40)}%;left:${R(30, 80)}%`;
+    sky.appendChild(star);
+    setTimeout(() => star.remove(), 1300);
+    if (e.target.closest('.flight')) toast('Ho ho ho!');
+  });
+
   /* ======================= state ======================= */
   const blank = () => ({
     user: null, mode: 'loading', eid: null, eids: [], ev: null, info: null, invite: null, secret: null, animal: null,
@@ -312,7 +364,8 @@ export function start(B, { playground = false } = {}) {
     const t = ui.authTab;
     const joining = session.get('ss-join');
     $app.innerHTML = `
-      <header class="hero"><h1>Family Secret Santa</h1>
+      <div class="hero-sky">${SLEIGH}</div>
+      <header class="hero">${baubles()}<h1>Family Secret Santa</h1>
         <p>${joining ? 'You’ve been invited! Log in or create an account to join.' : 'Log in to see your wishlist, pull your slip and chat in secret.'}</p></header>
       <section class="card tag">
         ${t === 'reset' ? '' : `<div class="seg" role="tablist">
@@ -356,7 +409,7 @@ export function start(B, { playground = false } = {}) {
   function joinView() {
     const j = st.join;
     $app.innerHTML = `
-      <header class="hero"><h1>${j.info ? esc(j.info.name) : 'You’re invited!'}</h1>
+      <header class="hero">${baubles()}<h1>${j.info ? esc(j.info.name) : 'You’re invited!'}</h1>
         ${j.info ? `<p>${esc(j.info.organizerName)} invited you to the family Secret Santa.</p>` : ''}</header>
       <section class="card tag" style="text-align:center">
         ${j.error ? `<p class="err">${esc(j.error)}</p><button class="btn ghost small" id="j-cancel">Continue without joining</button>`
@@ -388,7 +441,7 @@ export function start(B, { playground = false } = {}) {
   function noEventView() {
     const d = new Date(); d.setDate(d.getDate() + 19);
     $app.innerHTML = `
-      <header class="hero"><h1>Hi ${esc(st.user.name)}</h1>
+      <header class="hero">${baubles()}<h1>Hi ${esc(st.user.name)}</h1>
         <p>You’re not in a Secret Santa yet.</p></header>
       <section class="card" style="text-align:center">
         <p style="margin:6px 0 0"><b>Joining your family’s?</b> Open the invite link your organizer shared (for example in the family WhatsApp group).</p>
@@ -457,6 +510,7 @@ export function start(B, { playground = false } = {}) {
       <header class="topbar">
         <div class="tb-title"><span class="tb-event">${esc(s.name)}</span><span class="tb-sub">${esc(subline(s))}</span></div>
         <button class="tb-me ${ui.view === 'me' ? 'on' : ''}" data-go="me" aria-label="Your profile and settings">${mono(me.name, 'sm')}</button>
+        ${lights()}
       </header>
       <div id="view"></div>
       <nav class="tabbar" aria-label="Sections">${tabs.map(([k, l, b]) => `<button data-go="${k}" class="${ui.view === k ? 'on' : ''}" aria-current="${ui.view === k ? 'page' : 'false'}">${icon(k)}<span>${l}</span><span class="badge">${b}</span></button>`).join('')}</nav>`;
@@ -519,7 +573,7 @@ export function start(B, { playground = false } = {}) {
   function setupView(target) {
     const me = meM(), p = st.profiles[uid()] || {}, items = wl(uid()), signup = st.ev.phase === 'signup';
     target.innerHTML = `
-      <header class="hero"><h1>Hi ${esc(me.name)}</h1><p>Add a few gift ideas so your Secret Santa knows what to get you.</p></header>
+      <header class="hero">${baubles()}<h1>Hi ${esc(me.name)}</h1><p>Add a few gift ideas so your Secret Santa knows what to get you.</p></header>
       <section class="card"><h2>Your wishlist</h2>${wishEditor(items)}</section>
       <section class="card">
         <label>Anything else your Santa should know? (optional)
@@ -541,14 +595,16 @@ export function start(B, { playground = false } = {}) {
   function homeView(v) {
     const ev = st.ev, all = memberList(), me = meM(), s = st.secret;
     const pulledN = all.filter((m) => m.pulled).length;
+    const hello = `<p class="greet">${esc(greeting)}, ${esc(me.name.split(' ')[0])}</p>`;
     if (ev.phase === 'signup') {
       const ready = all.filter((m) => m.ready).length;
-      v.innerHTML = (isOrg() ? inviteCard() : `
+      v.innerHTML = hello + (isOrg() ? inviteCard() : `
         <section class="card tag" style="text-align:center">
           <h2>You’re in</h2>
           <p class="hint" style="margin:0">${esc(ev.settings.organizerName)} will draw names once everyone has joined. Come back then to pull your slip.</p>
         </section>`) + `
         <section class="card">
+          ${holly()}
           <h2>Who’s in (${all.length})</h2>
           ${all.map((m) => `<div class="member">${mono(m.name)}
             <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
@@ -564,11 +620,11 @@ export function start(B, { playground = false } = {}) {
           <button class="btn full" id="fill">${ui.armed === 'fill' ? `${all.length - ready ? `${all.length - ready} still setting up. ` : ''}Tap again to draw` : 'Draw names'}</button>
         </section>` : ''}`;
     } else if (!me.pulled || !s) {
-      v.innerHTML = `
+      v.innerHTML = hello + `
         <section class="card" style="text-align:center">
           <h2>Names are in the hat!</h2>
           <p class="hint" style="margin:0">Tap the hat to pull your slip.</p>
-          <button class="stage" id="stage" aria-label="Pull your slip from the hat"><span class="slip">?</span>${HAT}</button>
+          <button class="stage" id="stage" aria-label="Pull your slip from the hat">${sparkles()}<span class="slip">?</span>${HAT}</button>
           <p class="hint" style="margin:0">${pulledN} of ${all.length} have pulled their slip</p>
         </section>`;
     } else {
@@ -583,6 +639,7 @@ export function start(B, { playground = false } = {}) {
           ${gp.hints ? `<blockquote>${esc(gp.hints)}</blockquote>` : ''}
         </section>
         <section class="card">
+          ${holly()}
           <h2>${esc(g.name)}’s wishlist</h2>
           ${items.length ? items.map((it) => `
             <div class="wish ${res[it.id] ? 'got' : ''}">
@@ -658,7 +715,7 @@ export function start(B, { playground = false } = {}) {
   function myListView(v) {
     const p = st.profiles[uid()] || {};
     v.innerHTML = `
-      <section class="card"><h2>My wishlist</h2>${wishEditor(wl(uid()))}</section>
+      <section class="card">${holly()}<h2>My wishlist</h2>${wishEditor(wl(uid()))}</section>
       <form class="card" id="hf">
         <label>Notes for your Santa
           <textarea id="p-hints" maxlength="300" placeholder="Sizes, favourite colours, things you don’t want…">${esc(p.hints)}</textarea></label>
@@ -703,7 +760,7 @@ export function start(B, { playground = false } = {}) {
     v.innerHTML = `
       <section class="card">
         <div class="ctabs" role="tablist">${segs.map(([k, l, off]) => `<button data-go="chats" data-tab="${k}" class="${tab === k ? 'on' : ''}" ${off ? 'disabled' : ''}>${esc(l)}<span class="badge">${u[k] || ''}</span></button>`).join('')}</div>
-        <p class="hint" style="margin:0 2px 4px">${intro}</p>
+        <p class="hint" style="margin:0 2px 4px">${intro} <span class="egg">Psst: type “ho ho ho”.</span></p>
         <div class="msgs" id="msgs-${tab}">${rows.length ? threadHtml(rows)
           : `<p class="empty">${tab === 'group' ? 'No messages yet. Say hello!' : tab === 'giftee' ? `Say hi to ${esc(g.name)}. They won’t know it’s you.` : 'No messages from your Santa yet.'}</p>`}</div>
         ${send ? `<form class="composer" id="comp"><input id="msg-${tab}" maxlength="500" autocomplete="off" aria-label="Message" placeholder="Write a message"><button class="btn">Send</button></form>` : ''}
@@ -741,6 +798,7 @@ export function start(B, { playground = false } = {}) {
       const text = inp.value.trim().slice(0, 500); if (!text) return;
       inp.value = '';
       ui.sent = true;
+      if (SNOW_WORDS.test(text)) snowBurst();
       try { await send(text); } catch (ex) {
         console.error(ex);
         const cur = document.getElementById(inputId);
