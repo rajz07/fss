@@ -456,3 +456,10 @@ a.icon-btn { display: grid; place-items: center; text-decoration: none; }
 .adm input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
 .adm input:disabled { opacity: .6; }
 @media (max-width: 600px) { .inv-form { grid-template-columns: minmax(0,1fr); } }
+
+/* ===== admin lock ===== */
+.lock { text-align: center; }
+.lock-ico { width: 56px; height: 56px; margin: 4px auto 12px; border-radius: 50%; background: var(--snow); color: var(--ink); display: grid; place-items: center; }
+.lock-ico svg { width: 26px; height: 26px; }
+.lock label { text-align: left; }
+input.pin { font-size: 22px; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums; }

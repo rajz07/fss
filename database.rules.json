@@ -17,13 +17,13 @@
     "eventInfo": {
       "$eid": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('name').isString()) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))"
+        ".write": "auth != null && ((!data.exists() && newData.child('name').isString()) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val())))"
       }
     },
     "invites": {
       "$eid": {
-        ".read": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true)",
-        ".write": "auth != null && ((!data.exists() && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))",
+        ".read": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val()))",
+        ".write": "auth != null && ((!data.exists() && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val())))",
         "people": {
           "$ekey": {
             ".read": "auth != null && auth.token.email != null && $ekey === auth.token.email.toLowerCase().replace('.', ',')",
@@ -37,12 +37,27 @@
     "events": {
       "$eid": {
         ".read": "auth != null && root.child('events').child($eid).child('members').child(auth.uid).exists()",
-        ".write": "auth != null && ((!data.exists() && newData.child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && ((!data.exists() && newData.child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val())))",
         "members": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && ((!data.exists() && root.child('events').child($eid).child('phase').val() === 'signup' && newData.child('code').val() === root.child('invites').child($eid).child('code').val() && auth.token.email != null && root.child('invites').child($eid).child('people').child(auth.token.email.toLowerCase().replace('.', ',')).exists()) || (data.exists() && newData.exists()))",
             ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 30)"
           }
+        }
+      }
+    },
+    "adminPass": {
+      "$eid": {
+        ".read": false,
+        ".write": "auth != null && ((!data.exists() && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val())))",
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8}$/)"
+      }
+    },
+    "adminGrants": {
+      "$eid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.val() === newData.parent().parent().parent().child('adminPass').child($eid).val())"
         }
       }
     },
@@ -67,7 +82,7 @@
       "$eid": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true)"
+          ".write": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || (root.child('adminPass').child($eid).exists() && root.child('adminGrants').child($eid).child(auth.uid).val() === root.child('adminPass').child($eid).val()))"
         }
       }
     },

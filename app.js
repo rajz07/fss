@@ -219,8 +219,9 @@ export function start(B, { playground = false } = {}) {
   const members = () => st.ev?.members || {};
   const memberList = () => Object.entries(members()).map(([id, m]) => ({ uid: id, ...m })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   const meM = () => members()[uid()];
-  const isAdminOf = (ev, id) => !!ev && (ev.settings?.organizerUid === id || ev.admins?.[id] === true);
-  const isOrg = () => isAdminOf(st.ev, uid());
+  const isCreator = () => st.ev?.settings?.organizerUid === uid();
+  const isOrg = () => !!st.adminOK;
+  const DEFAULT_PASS = '00000000';
   const emailKey = (e) => String(e || '').trim().toLowerCase().replace(/\./g, ',');
   const wl = (id) => Object.entries(st.wishes[id] || {}).map(([k, v]) => ({ id: k, ...v })).sort((a, b) => a.ts - b.ts);
   const msgsOf = (t) => Object.entries(t?.messages || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, m]) => m);
@@ -288,10 +289,11 @@ export function start(B, { playground = false } = {}) {
     const me = uid();
     watch(`events/${eid}`, (v) => {
       st.ev = v;
-      if (isAdminOf(v, me) && !st.inviteWatched) { st.inviteWatched = true; watch(`invites/${eid}`, (x) => { st.invite = x; render(); }); }
+      if (v && st.adminOK === undefined) { st.adminOK = false; checkAdmin(); }
       render();
     });
     st.inviteWatched = false;
+    st.adminOK = undefined;
     watch(`secret/${eid}/${me}`, (v) => { st.secret = v; watchThreads(); render(); });
     watch(`animals/${eid}/${me}`, (v) => { st.animal = v; st.animalLoaded = true; render(); });
     watch(`profiles/${eid}`, (v) => { st.profiles = v || {}; render(); });
@@ -359,7 +361,40 @@ export function start(B, { playground = false } = {}) {
     });
     ui.sent = false;
   }
-  function go(v, tab) { ui.view = v; if (tab) ui.chatTab = tab; ui.armed = null; render(); }
+  function go(v, tab) { ui.view = v; if (tab) ui.chatTab = tab; ui.armed = null; if (v === 'admin' && st.eid) checkAdmin(); render(); }
+
+  /* Admin access: the creator, or anyone who has entered the current 8-digit admin password.
+     The database rules enforce this; here we just ask the database whether we're allowed in. */
+  async function checkAdmin() {
+    const eid = st.eid; if (!eid) return;
+    let ok = false;
+    if (B.local) {
+      const [g, p] = await Promise.all([B.get(`adminGrants/${eid}/${uid()}`), B.get(`adminPass/${eid}`)]);
+      ok = isCreator() || (!!g && g === p);
+    } else {
+      try { await B.get(`invites/${eid}/code`); ok = true; } catch { ok = false; }
+    }
+    if (eid !== st.eid) return;
+    st.adminOK = ok;
+    if (ok && !st.inviteWatched) { st.inviteWatched = true; watch(`invites/${eid}`, (x) => { st.invite = x; render(); }); }
+    render();
+  }
+  async function unlockAdmin(pass) {
+    if (B.local) {
+      const p = await B.get(`adminPass/${st.eid}`);
+      if (p !== pass) throw new Error('wrong');
+    }
+    await B.set(`adminGrants/${st.eid}/${uid()}`, pass);
+    await checkAdmin();
+    if (!st.adminOK) throw new Error('wrong');
+  }
+  async function changeAdminPass(pass) {
+    await B.update({
+      [`adminPass/${st.eid}`]: pass,
+      [`adminGrants/${st.eid}/${uid()}`]: pass,
+      [`events/${st.eid}/settings/adminPassChanged`]: true,
+    });
+  }
   document.addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]');
     if (g) { e.preventDefault(); go(g.dataset.go, g.dataset.tab); }
@@ -475,11 +510,12 @@ export function start(B, { playground = false } = {}) {
       const v = Object.fromEntries(new FormData(f));
       const btn = f.querySelector('button.full'); btn.disabled = true;
       const eid = rid(9), code = rid(6), me = uid(), now = Date.now();
-      const settings = { name: v.name.trim() || `Family Secret Santa ${YEAR}`, budget: v.budget.trim(), date: v.date, note: '', organizerUid: me, organizerName: st.user.name };
+      const settings = { name: v.name.trim() || `Family Secret Santa ${YEAR}`, budget: v.budget.trim(), date: v.date, note: '', organizerUid: me, organizerName: st.user.name, adminPassChanged: false };
       try {
         await B.set(`events/${eid}`, { settings, phase: 'signup', createdAt: now, members: { [me]: { name: st.user.name, avatar: pick(AVATARS), ready: false, pulled: false, joinedAt: now } } });
         await B.update({
           [`invites/${eid}`]: { code },
+          [`adminPass/${eid}`]: DEFAULT_PASS,
           [`eventInfo/${eid}`]: { name: settings.name, organizerName: st.user.name },
           [`userEvents/${me}/${eid}`]: now,
         });
@@ -515,9 +551,9 @@ export function start(B, { playground = false } = {}) {
       return;
     }
     if (!me.ready) return setupView($app);
-    if (!['home', 'wish', 'chats', 'me', 'admin'].includes(ui.view) || (ui.view === 'admin' && !isOrg())) ui.view = 'home';
+    if (!['home', 'wish', 'chats', 'me', 'admin'].includes(ui.view)) ui.view = 'home';
     const tabs = [['home', 'Home', ''], ['wish', 'My list', ''], ['chats', 'Chat', unreadCounts().total || '']];
-    if (isOrg()) tabs.push(['admin', 'Admin', '']);
+    tabs.push(['admin', 'Admin', '']);
     const s = st.ev.settings;
     $app.innerHTML = `
       <header class="topbar">
@@ -603,10 +639,10 @@ export function start(B, { playground = false } = {}) {
     const pulledN = all.filter((m) => m.pulled).length;
     const hello = `<p class="greet">${esc(greeting)}, ${esc(me.name.split(' ')[0])}</p>`;
     if (ev.phase === 'signup') {
-      v.innerHTML = hello + (isOrg() ? `
+      v.innerHTML = hello + (isCreator() ? `
         <section class="card tag" style="text-align:center">
           <h2>You’re the organizer</h2>
-          <p class="hint">Invite the family, set the draw rules and draw names from Admin. You’re playing too, so add your own wishlist in My list.</p>
+          <p class="hint">Invite the family, set the draw rules and draw names from Admin. The starting admin password is 00000000; you’ll be asked to change it. You’re playing too, so add your own wishlist in My list.</p>
           <button class="btn small" data-go="admin">Open Admin</button>
         </section>` : `
         <section class="card tag" style="text-align:center">
@@ -649,7 +685,7 @@ export function start(B, { playground = false } = {}) {
             </div>`).join('') : `<p class="empty">${esc(g.name)} hasn’t added any wishes yet. Ask them in Chat.</p>`}
           <button class="btn green full" data-go="chats" data-tab="giftee" style="margin-top:12px">Message ${esc(g.name)} secretly</button>
         </section>
-        ${isOrg() ? `<p class="hint" style="text-align:center;color:rgba(255,255,255,.85)">${pulledN} of ${all.length} have pulled their slip</p>` : ''}`;
+        ${isCreator() ? `<p class="hint" style="text-align:center;color:rgba(255,255,255,.85)">${pulledN} of ${all.length} have pulled their slip</p>` : ''}`;
     }
 
     v.querySelector('#stage')?.addEventListener('click', async (e) => {
@@ -764,6 +800,62 @@ export function start(B, { playground = false } = {}) {
   };
 
   function adminView(v) {
+    if (st.adminOK === undefined || st.adminOK === null) { v.innerHTML = '<p class="loading">Checking…</p>'; return; }
+    if (!st.adminOK) return adminLock(v);
+    if (!st.ev.settings.adminPassChanged) return adminSetPass(v, true);
+    return adminPanel(v);
+  }
+
+  const passInput = (id, label) => `<label>${label}<input id="${id}" class="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" pattern="[0-9]{8}" placeholder="••••••••"></label>`;
+
+  function adminLock(v) {
+    v.innerHTML = `
+      <p class="greet">Admin</p>
+      <form class="card lock" id="lf" novalidate>
+        <div class="lock-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <h2>Enter the admin password</h2>
+        <p class="hint">Admins invite the family, set draw rules and draw names. Ask the organizer for the 8-digit password.</p>
+        ${passInput('a-pass', 'Admin password')}
+        <p class="err" id="lerr"></p>
+        <button class="btn full">Unlock</button>
+      </form>`;
+    const f = v.querySelector('#lf');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pass = val(v, '#a-pass'), err = v.querySelector('#lerr');
+      if (!/^\d{8}$/.test(pass)) { err.textContent = 'The password is 8 digits.'; return; }
+      const btn = f.querySelector('button'); btn.disabled = true;
+      try { await unlockAdmin(pass); toast('Admin unlocked'); }
+      catch { err.textContent = 'That password isn’t right.'; btn.disabled = false; v.querySelector('#a-pass').value = ''; }
+    });
+  }
+
+  function adminSetPass(v, forced) {
+    v.innerHTML = `
+      ${forced ? '<p class="greet">Admin</p>' : ''}
+      <form class="card" id="pf2" novalidate>
+        <h2>${forced ? 'Set a new admin password' : 'Change admin password'}</h2>
+        <p class="hint">${forced ? 'You’re using the starting password (00000000). Choose your own 8 digits before going further.' : 'Anyone who knows the new password can open Admin. Other admins will need to enter it again.'}</p>
+        ${passInput('np1', 'New password (8 digits)')}
+        ${passInput('np2', 'Type it again')}
+        <p class="err" id="perr"></p>
+        <button class="btn full">Save password</button>
+        ${forced ? '' : '<p style="text-align:center;margin:10px 0 0"><button type="button" class="link-btn" id="pcancel">Cancel</button></p>'}
+      </form>`;
+    v.querySelector('#pcancel')?.addEventListener('click', () => { ui.changingPass = false; render(); });
+    v.querySelector('#pf2').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const a = val(v, '#np1'), b = val(v, '#np2'), err = v.querySelector('#perr');
+      if (!/^\d{8}$/.test(a)) { err.textContent = 'Use exactly 8 digits.'; return; }
+      if (a === DEFAULT_PASS) { err.textContent = 'Pick something other than 00000000.'; return; }
+      if (a !== b) { err.textContent = 'The two passwords don’t match.'; return; }
+      try { await changeAdminPass(a); ui.changingPass = false; toast('Admin password saved'); await checkAdmin(); }
+      catch (ex) { console.error(ex); err.textContent = 'Couldn’t save. Check your connection and try again.'; }
+    });
+  }
+
+  function adminPanel(v) {
+    if (ui.changingPass) return adminSetPass(v, false);
     const ev = st.ev, s = ev.settings, all = memberList(), signup = ev.phase === 'signup';
     const ready = all.filter((m) => m.ready).length, pulledN = all.filter((m) => m.pulled).length;
     const rules = ruleList();
@@ -778,7 +870,6 @@ export function start(B, { playground = false } = {}) {
         ${all.map((m) => `<div class="member">${mono(m.name)}
           <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
           <span class="st">${signup ? (m.ready ? '✓ Ready' : 'Setting up') : (m.pulled ? '✓ Pulled' : 'Not yet')}</span>
-          <label class="adm" title="${m.uid === s.organizerUid ? 'The creator is always an admin' : 'Let them manage this Secret Santa'}"><input type="checkbox" id="adm-${esc(m.uid)}" data-adm="${esc(m.uid)}" ${isAdminOf(ev, m.uid) ? 'checked' : ''} ${m.uid === s.organizerUid ? 'disabled' : ''}> Admin</label>
           ${signup && m.uid !== uid() && m.uid !== s.organizerUid ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
         ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
       </section>
@@ -818,10 +909,22 @@ export function start(B, { playground = false } = {}) {
           <label>Gift day <input id="s-date" type="date" value="${esc(s.date)}"></label>
         </div>
         <button class="btn green small">Save settings</button>
-      </form>`;
+      </form>
+      <section class="card">
+        <h2>Admin access</h2>
+        <p class="hint">Anyone with the 8-digit password can open Admin.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost small" id="chpass">Change password</button>
+          ${isCreator() ? '' : '<button class="btn ghost small" id="lockme">Lock Admin on my account</button>'}
+        </div>
+      </section>`;
 
+    v.querySelector('#chpass').addEventListener('click', () => { ui.changingPass = true; render(); });
+    v.querySelector('#lockme')?.addEventListener('click', async () => {
+      await B.set(`adminGrants/${st.eid}/${uid()}`, null);
+      st.adminOK = false; render(); toast('Admin locked');
+    });
     bindInviteCard(v);
-    v.querySelectorAll('[data-adm]').forEach((c) => c.addEventListener('change', () => B.set(`events/${st.eid}/admins/${c.dataset.adm}`, c.checked || null)));
     v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.rm;
       if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
@@ -1005,11 +1108,11 @@ export function start(B, { playground = false } = {}) {
     }
     const u = {
       [`events/${eid}`]: {
-        settings: { name: `Family Secret Santa ${YEAR}`, budget: 'RM 50', date, note: '', organizerUid: uids[0], organizerName: 'Ali' },
+        settings: { name: `Family Secret Santa ${YEAR}`, budget: 'RM 50', date, note: '', organizerUid: uids[0], organizerName: 'Ali', adminPassChanged: false },
         phase: 'signup', createdAt: now,
         members: Object.fromEntries(fam.map(([name, , avatar], i) => [uids[i], { name, avatar, ready: true, pulled: false, joinedAt: now + i }])),
       },
-      [`invites/${eid}/code`]: code, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
+      [`invites/${eid}/code`]: code, [`adminPass/${eid}`]: DEFAULT_PASS, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
     };
     fam.forEach(([name], i) => {
       if (i === 0) return;
