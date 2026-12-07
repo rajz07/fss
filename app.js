@@ -219,7 +219,9 @@ export function start(B, { playground = false } = {}) {
   const members = () => st.ev?.members || {};
   const memberList = () => Object.entries(members()).map(([id, m]) => ({ uid: id, ...m })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   const meM = () => members()[uid()];
-  const isOrg = () => st.ev?.settings?.organizerUid === uid();
+  const isAdminOf = (ev, id) => !!ev && (ev.settings?.organizerUid === id || ev.admins?.[id] === true);
+  const isOrg = () => isAdminOf(st.ev, uid());
+  const emailKey = (e) => String(e || '').trim().toLowerCase().replace(/\./g, ',');
   const wl = (id) => Object.entries(st.wishes[id] || {}).map(([k, v]) => ({ id: k, ...v })).sort((a, b) => a.ts - b.ts);
   const msgsOf = (t) => Object.entries(t?.messages || {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, m]) => m);
   const seenKey = (k) => `ss-seen-${uid()}-${st.eid}-${k}`;
@@ -263,13 +265,16 @@ export function start(B, { playground = false } = {}) {
     st.mode = 'join';
     st.join = { eid, inv, info: null, error: '' };
     render();
-    const [info, already] = await Promise.all([
+    const [info, already, invited] = await Promise.all([
       B.get(`eventInfo/${eid}`).catch(() => null),
       B.get(`userEvents/${uid()}/${eid}`).catch(() => null),
+      B.get(`invites/${eid}/people/${emailKey(B.email())}`).catch(() => null),
     ]);
     if (already) { session.del('ss-join'); return openEvent(eid); }
     st.join.info = info;
+    st.join.invited = invited;
     if (!info) st.join.error = 'This invite link doesn’t work. Ask your organizer to send it again.';
+    else if (!invited) st.join.notListed = true;
     render();
   }
 
@@ -283,7 +288,7 @@ export function start(B, { playground = false } = {}) {
     const me = uid();
     watch(`events/${eid}`, (v) => {
       st.ev = v;
-      if (v && v.settings?.organizerUid === me && !st.inviteWatched) { st.inviteWatched = true; watch(`invites/${eid}`, (x) => { st.invite = x; render(); }); }
+      if (isAdminOf(v, me) && !st.inviteWatched) { st.inviteWatched = true; watch(`invites/${eid}`, (x) => { st.invite = x; render(); }); }
       render();
     });
     st.inviteWatched = false;
@@ -367,7 +372,7 @@ export function start(B, { playground = false } = {}) {
     $app.innerHTML = `
       <div class="hero-sky">${SLEIGH}</div>
       <header class="hero">${baubles()}<h1>Family Secret Santa</h1>
-        <p>${joining ? 'You’ve been invited! Log in or create an account to join.' : 'Log in to see your wishlist, pull your slip and chat in secret.'}</p></header>
+        <p>${joining ? 'You’ve been invited! Create an account with the email address your invite was sent to, or log in if you already have one.' : 'Log in to see your wishlist, pull your slip and chat in secret.'}</p></header>
       <section class="card tag">
         ${t === 'reset' ? '' : `<div class="seg" role="tablist">
           <button data-at="login" class="${t === 'login' ? 'on' : ''}">Log in</button>
@@ -415,16 +420,22 @@ export function start(B, { playground = false } = {}) {
       <section class="card tag" style="text-align:center">
         ${j.error ? `<p class="err">${esc(j.error)}</p><button class="btn ghost small" id="j-cancel">Continue without joining</button>`
           : !j.info ? '<p class="loading" style="color:var(--muted);padding:20px 0">Checking your invite…</p>'
-          : `<p style="margin-top:0">You’ll join as <b>${esc(st.user.name)}</b>.</p>
+          : j.notListed ? `<h2>This email isn’t on the invite list</h2>
+             <p class="hint">You’re logged in as <b>${esc(B.email())}</b>. Log out and sign up with the email address your invite was sent to, or ask ${esc(j.info.organizerName)} to add this one.</p>
+             <button class="btn full" id="j-out">Log out</button>
+             <p style="margin:12px 0 0"><button class="link-btn" id="j-cancel">Not now</button></p>`
+          : `<p style="margin-top:0">You’ll join as <b>${esc(j.invited.name)}</b>.</p>
              <p class="err" id="err"></p>
              <button class="btn full green" id="j-go">Join</button>
              <p style="margin:12px 0 0"><button class="link-btn" id="j-cancel">Not now</button></p>`}
       </section>`;
     $app.querySelector('#j-cancel')?.addEventListener('click', () => { session.del('ss-join'); route(); });
+    $app.querySelector('#j-out')?.addEventListener('click', () => { ui.authTab = 'signup'; B.signOut(); });
     $app.querySelector('#j-go')?.addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
       try {
-        await B.set(`events/${j.eid}/members/${uid()}`, { name: st.user.name, avatar: pick(AVATARS), ready: false, pulled: false, code: j.inv, joinedAt: Date.now() });
+        await B.set(`events/${j.eid}/members/${uid()}`, { name: j.invited.name, avatar: pick(AVATARS), ready: false, pulled: false, code: j.inv, joinedAt: Date.now() });
+        await B.set(`invites/${j.eid}/people/${emailKey(B.email())}/joinedUid`, uid());
         await B.set(`userEvents/${uid()}/${j.eid}`, Date.now());
         await claimAnimal(j.eid);
         session.del('ss-join');
@@ -432,7 +443,7 @@ export function start(B, { playground = false } = {}) {
         openEvent(j.eid);
       } catch (ex) {
         console.error(ex);
-        $app.querySelector('#err').textContent = 'Couldn’t join. Sign-ups may be closed (the hat is already filled), or the link is out of date.';
+        $app.querySelector('#err').textContent = 'Couldn’t join. Names may already be drawn, or this email isn’t on the invite list.';
         e.currentTarget.disabled = false;
       }
     });
@@ -653,19 +664,64 @@ export function start(B, { playground = false } = {}) {
   }
 
   const inviteUrl = () => (st.invite ? `${baseUrl()}#join=${st.eid}.${st.invite.code}` : '');
-  const inviteMessage = () => `Join our ${st.ev.settings.name}!\n\nOpen this link, make an account and add your wishlist:\n${inviteUrl()}`;
+  const invitePeople = () => Object.entries(st.invite?.people || {}).map(([k, p]) => ({ k, ...p })).sort((a, b) => (a.invitedAt || 0) - (b.invitedAt || 0));
+  const inviteSubject = () => `You’re invited: ${st.ev.settings.name}`;
+  const inviteBody = () => `Hi!\n\nYou’re invited to our ${st.ev.settings.name}${st.ev.settings.budget ? ` (budget ${st.ev.settings.budget})` : ''}.\n\n1. Open this link: ${inviteUrl()}\n2. Create an account using THIS email address\n3. Add your wishlist\n\nOnce everyone has joined, we’ll draw names and you’ll pull your slip on the site.\n\nSee you there!\n${st.ev.settings.organizerName}`;
+  const mailto = (emails) => `mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${encodeURIComponent(inviteSubject())}&body=${encodeURIComponent(inviteBody())}`;
+
   function inviteCard() {
+    const people = invitePeople();
+    const pending = people.filter((p) => !p.joinedUid);
     return `<section class="card tag">
-      <h2>Invite your family</h2>
-      ${playground
-        ? '<p class="hint" style="margin:0">On the real site, you’d share an invite link here. In the playground, use the yellow bar at the top to switch to another family member.</p>'
-        : `<p class="hint">Share this link in your family chat. Anyone with it can join until you draw names.</p>
-           <p class="invite-url">${esc(inviteUrl() || 'Loading…')}</p>
-           <div style="display:flex;gap:8px;flex-wrap:wrap">
-             <a class="btn green small" href="https://wa.me/?text=${encodeURIComponent(inviteMessage())}" target="_blank" rel="noopener">Share on WhatsApp</a>
-             <button class="btn ghost small" id="copy">Copy link</button>
-           </div>`}
+      <h2>Invite by email</h2>
+      <p class="hint">Add each person’s name and email, then send one invite email to everyone from your own email app. Only these emails can join.</p>
+      ${people.length ? `<div class="invites">${people.map((p) => `
+        <div class="member">${mono(p.name)}
+          <span class="nm">${esc(p.name)}<span class="sub">${esc(p.email)}</span></span>
+          <span class="chip-st ${p.joinedUid ? 'joined' : p.sentAt ? 'sent' : ''}">${p.joinedUid ? 'Joined' : p.sentAt ? 'Sent' : 'Not sent'}</span>
+          ${p.joinedUid ? '' : `<a class="icon-btn" title="Email ${esc(p.name)} again" aria-label="Email ${esc(p.name)} again" href="${playground ? '#' : esc(mailto([p.email]))}" data-sent="${esc(p.k)}">✉</a>
+          <button class="icon-btn" data-inv-rm="${esc(p.k)}" aria-label="Remove ${esc(p.name)} from the invite list">✕</button>`}
+        </div>`).join('')}</div>` : '<p class="empty" style="padding:8px 0">No one on the list yet.</p>'}
+      <form class="inv-form" id="if" novalidate>
+        <input id="i-name" maxlength="30" placeholder="Name, e.g. Aunty Mei" aria-label="Name">
+        <input id="i-email" type="email" inputmode="email" autocapitalize="off" placeholder="Email address" aria-label="Email address">
+        <button class="btn ghost">Add</button>
+      </form>
+      <p class="err" id="i-err"></p>
+      ${pending.length ? (playground
+        ? `<p class="notice" style="margin:4px 0 0">On the real site, this button opens your email app with the invite ready to send to ${pending.length} ${pending.length === 1 ? 'person' : 'people'}.</p>`
+        : `<a class="btn full" id="send-all" href="${esc(mailto(pending.map((p) => p.email)))}">Email invite to ${pending.length} ${pending.length === 1 ? 'person' : 'people'}</a>
+           <p style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0 0">
+             <button class="link-btn" id="copy-emails">Copy emails</button><button class="link-btn" id="copy-msg">Copy message</button>
+           </p>`) : people.length ? '<p class="hint" style="margin:6px 0 0">Everyone on the list has joined.</p>' : ''}
     </section>`;
+  }
+
+  function bindInviteCard(v) {
+    v.querySelector('#if')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = v.querySelector('#i-err');
+      const name = val(v, '#i-name'), email = val(v, '#i-email').toLowerCase();
+      if (!name) { err.textContent = 'Type their name.'; return; }
+      if (!/^[^\s@#$[\]/]+@[^\s@#$[\]/]+\.[^\s@#$[\]/]+$/.test(email)) { err.textContent = 'That email doesn’t look right.'; return; }
+      const k = emailKey(email);
+      if (st.invite?.people?.[k]) { err.textContent = 'That email is already on the list.'; return; }
+      if (Object.values(members()).some((m) => m.name.toLowerCase() === name.toLowerCase()) || invitePeople().some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+        err.textContent = `Someone called ${name} is already in. Add a surname or nickname.`; return;
+      }
+      v.querySelector('#i-name').value = ''; v.querySelector('#i-email').value = '';
+      await B.set(`invites/${st.eid}/people/${k}`, { name, email, invitedAt: Date.now() });
+      document.getElementById('i-name')?.focus();
+    });
+    v.querySelectorAll('[data-inv-rm]').forEach((b) => b.addEventListener('click', () => B.set(`invites/${st.eid}/people/${b.dataset.invRm}`, null)));
+    const markSent = (keys) => B.update(Object.fromEntries(keys.map((k) => [`invites/${st.eid}/people/${k}/sentAt`, Date.now()])));
+    v.querySelectorAll('[data-sent]').forEach((a) => a.addEventListener('click', (e) => {
+      if (playground) { e.preventDefault(); toast('On the real site, this opens your email app.'); }
+      markSent([a.dataset.sent]);
+    }));
+    v.querySelector('#send-all')?.addEventListener('click', () => markSent(invitePeople().filter((p) => !p.joinedUid).map((p) => p.k)));
+    v.querySelector('#copy-emails')?.addEventListener('click', async (e) => { const ok = await copyText(invitePeople().filter((p) => !p.joinedUid).map((p) => p.email).join(', ')); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
+    v.querySelector('#copy-msg')?.addEventListener('click', async (e) => { const ok = await copyText(`${inviteSubject()}\n\n${inviteBody()}`); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
   }
 
   async function drawAll(btn, err) {
@@ -722,7 +778,8 @@ export function start(B, { playground = false } = {}) {
         ${all.map((m) => `<div class="member">${mono(m.name)}
           <span class="nm">${esc(m.name)}${m.uid === uid() ? ' (you)' : ''}</span>
           <span class="st">${signup ? (m.ready ? '✓ Ready' : 'Setting up') : (m.pulled ? '✓ Pulled' : 'Not yet')}</span>
-          ${signup && m.uid !== uid() ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
+          <label class="adm" title="${m.uid === s.organizerUid ? 'The creator is always an admin' : 'Let them manage this Secret Santa'}"><input type="checkbox" id="adm-${esc(m.uid)}" data-adm="${esc(m.uid)}" ${isAdminOf(ev, m.uid) ? 'checked' : ''} ${m.uid === s.organizerUid ? 'disabled' : ''}> Admin</label>
+          ${signup && m.uid !== uid() && m.uid !== s.organizerUid ? `<button class="icon-btn" data-rm="${esc(m.uid)}" aria-label="Remove ${esc(m.name)}">${ui.armed === 'rm-' + m.uid ? '?' : '✕'}</button>` : ''}</div>`).join('')}
         ${ui.armed?.startsWith('rm-') ? '<p class="hint" style="margin:8px 0 0">Tap ? again to remove them.</p>' : ''}
       </section>
 
@@ -763,7 +820,8 @@ export function start(B, { playground = false } = {}) {
         <button class="btn green small">Save settings</button>
       </form>`;
 
-    v.querySelector('#copy')?.addEventListener('click', async (e) => { const ok = await copyText(inviteMessage()); e.target.textContent = ok ? 'Copied' : 'Couldn’t copy'; });
+    bindInviteCard(v);
+    v.querySelectorAll('[data-adm]').forEach((c) => c.addEventListener('change', () => B.set(`events/${st.eid}/admins/${c.dataset.adm}`, c.checked || null)));
     v.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
       const id = b.dataset.rm;
       if (ui.armed !== 'rm-' + id) { ui.armed = 'rm-' + id; render(); return; }
@@ -901,7 +959,7 @@ export function start(B, { playground = false } = {}) {
         ${st.animal ? `<p class="hint" style="margin:0">In the group chat you’re <b>${esc(st.animal.name)}</b>. Keep it secret.</p>` : ''}
       </section>
       <button class="btn ghost full" id="logout" style="background:#fff">Log out</button>`;
-    v.querySelector('#logout').addEventListener('click', () => B.signOut());
+    v.querySelector('#logout').addEventListener('click', () => { ui.authTab = 'login'; B.signOut(); });
   }
 
   /* ======================= playground bar ======================= */
@@ -951,8 +1009,14 @@ export function start(B, { playground = false } = {}) {
         phase: 'signup', createdAt: now,
         members: Object.fromEntries(fam.map(([name, , avatar], i) => [uids[i], { name, avatar, ready: true, pulled: false, joinedAt: now + i }])),
       },
-      [`invites/${eid}`]: { code }, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
+      [`invites/${eid}/code`]: code, [`eventInfo/${eid}`]: { name: `Family Secret Santa ${YEAR}`, organizerName: 'Ali' },
     };
+    fam.forEach(([name], i) => {
+      if (i === 0) return;
+      const email = `${name.toLowerCase().replace(/\s+/g, '.')}@family.test`;
+      u[`invites/${eid}/people/${emailKey(email)}`] = { name, email, invitedAt: now + i, sentAt: now + i, joinedUid: uids[i] };
+    });
+    u[`invites/${eid}/people/${emailKey('auntie.lin@family.test')}`] = { name: 'Auntie Lin', email: 'auntie.lin@family.test', invitedAt: now + 9 };
     u[`events/${eid}`].rules = {
       r1: { label: 'Spouses', members: { [uids[0]]: true, [uids[1]]: true }, ts: now },
       r2: { label: 'Siblings', members: { [uids[2]]: true, [uids[3]]: true }, ts: now },

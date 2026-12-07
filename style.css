@@ -442,3 +442,17 @@ footer { padding-bottom: 96px; }
 .feasible { font-size: 14px; font-weight: 700; margin: 12px 0 0; }
 .feasible.ok { color: var(--pine); }
 .feasible.bad { color: var(--cran); }
+
+/* ===== email invites & admin checkbox ===== */
+.member .nm .sub { display: block; font-weight: 400; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-st { flex: none; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--snow); color: var(--muted); }
+.chip-st.sent { background: #fdf3dc; color: #7a5a12; }
+.chip-st.joined { background: #e6f0ea; color: var(--pine); }
+a.icon-btn { display: grid; place-items: center; text-decoration: none; }
+.inv-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; gap: 8px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.inv-form input { margin: 0; }
+.inv-form .btn { min-height: 46px; }
+.adm { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.adm input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.adm input:disabled { opacity: .6; }
+@media (max-width: 600px) { .inv-form { grid-template-columns: minmax(0,1fr); } }

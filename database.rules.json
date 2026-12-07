@@ -17,22 +17,30 @@
     "eventInfo": {
       "$eid": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('name').isString()) || root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid)"
+        ".write": "auth != null && ((!data.exists() && newData.child('name').isString()) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))"
       }
     },
     "invites": {
       "$eid": {
-        ".read": "auth != null && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid",
-        ".write": "auth != null && ((!data.exists() && newData.child('code').isString() && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid) || root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid)"
+        ".read": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && ((!data.exists() && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))",
+        "people": {
+          "$ekey": {
+            ".read": "auth != null && auth.token.email != null && $ekey === auth.token.email.toLowerCase().replace('.', ',')",
+            "joinedUid": {
+              ".write": "auth != null && auth.token.email != null && $ekey === auth.token.email.toLowerCase().replace('.', ',') && newData.val() === auth.uid && data.parent().exists()"
+            }
+          }
+        }
       }
     },
     "events": {
       "$eid": {
         ".read": "auth != null && root.child('events').child($eid).child('members').child(auth.uid).exists()",
-        ".write": "auth != null && ((!data.exists() && newData.child('settings').child('organizerUid').val() === auth.uid) || root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('settings').child('organizerUid').val() === auth.uid) || (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true))",
         "members": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && ((!data.exists() && root.child('events').child($eid).child('phase').val() === 'signup' && newData.child('code').val() === root.child('invites').child($eid).child('code').val()) || (data.exists() && newData.exists()))",
+            ".write": "auth != null && auth.uid === $uid && ((!data.exists() && root.child('events').child($eid).child('phase').val() === 'signup' && newData.child('code').val() === root.child('invites').child($eid).child('code').val() && auth.token.email != null && root.child('invites').child($eid).child('people').child(auth.token.email.toLowerCase().replace('.', ',')).exists()) || (data.exists() && newData.exists()))",
             ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length <= 30)"
           }
         }
@@ -59,7 +67,7 @@
       "$eid": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
-          ".write": "auth != null && root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid"
+          ".write": "auth != null && (root.child('events').child($eid).child('settings').child('organizerUid').val() === auth.uid || root.child('events').child($eid).child('admins').child(auth.uid).val() === true)"
         }
       }
     },
